@@ -3,17 +3,20 @@
 Single-provider CloudStream 3 extension for **Uncutmaza** (`https://uncutmaza.cc`, package `com.uncutmaza`).
 
 - Repository: `https://github.com/Kusokohei/Uncutmaza`
-- Plugin list URL (add in CloudStream → Settings → Extensions → Add repository):
+- Add-repository URL (paste this in CloudStream → Settings → Extensions → Add repository):
+  `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/main/repo.json`
+- Plugin list inside `repo.json` (not the add-repository URL):
   `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/builds/plugins.json`
 - Extension version: `2` · status: `1` (Ok) · type: `Movie` only
 
 ## Install
 
 1. Builds are published automatically by GitHub Actions to the `builds` branch as `Uncutmaza.cs3` + `plugins.json`.
-2. In CloudStream: **Settings → Extensions → Add repository** and enter
-   `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/builds/plugins.json`
-   (or paste `repo.json` from this repo's raw URL).
-3. Install **Uncutmaza** from the list.
+2. In CloudStream: **Settings → Extensions → Add repository** and enter the **repo.json** link:
+   `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/main/repo.json`
+   The same file is also published at `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/builds/repo.json`.
+   Do **not** enter the `plugins.json` link or the `github.com` page URL here — CloudStream needs the `repo.json` manifest and shows "Repository not found" for anything else.
+3. Install **Uncutmaza** from the list. If v1 was already installed, install the update to version 2.
 
 ## What the extension does
 
