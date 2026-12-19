@@ -5,7 +5,7 @@ Single-provider CloudStream 3 extension for **Uncutmaza** (`https://uncutmaza.cc
 - Repository: `https://github.com/Kusokohei/Uncutmaza`
 - Plugin list URL (add in CloudStream → Settings → Extensions → Add repository):
   `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/builds/plugins.json`
-- Extension version: `1` · status: `1` (Ok) · type: `Movie` only
+- Extension version: `2` · status: `1` (Ok) · type: `Movie` only
 
 ## Install
 
