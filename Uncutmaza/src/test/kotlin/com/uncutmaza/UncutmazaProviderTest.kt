@@ -68,7 +68,7 @@ class UncutmazaProviderTest {
             "https://uncutmaza.cc/indian-bhabhi-fuck-by-bbc-dick-2026-hindi-uncut-porn-video",
             page.items.first().list.first().url
         )
-        assertEquals(TvType.Movie, page.items.first().list.first().type)
+        assertEquals(TvType.NSFW, page.items.first().list.first().type)
     }
 
     @Test
@@ -77,7 +77,7 @@ class UncutmazaProviderTest {
 
         assertEquals(20, results.size)
         assertEquals("Indian Bhabhi Fuck by Bbc Dick 2026 Hindi Uncut Porn Video", results.first().name)
-        assertEquals(TvType.Movie, results.first().type)
+        assertEquals(TvType.NSFW, results.first().type)
     }
 
     @Test
@@ -87,7 +87,7 @@ class UncutmazaProviderTest {
         response!!
 
         assertEquals("Cute College Teenager Fucked 2026 Niksindian Uncut Porn Video", response.name)
-        assertEquals(TvType.Movie, response.type)
+        assertEquals(TvType.NSFW, response.type)
         assertEquals(2026, response.year)
         assertEquals(71, response.duration)
         assertEquals(8, response.recommendations!!.size)

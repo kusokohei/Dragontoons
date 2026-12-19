@@ -29,7 +29,7 @@ class UncutmazaProvider : MainAPI() {
     override val hasMainPage = true
     override val hasDownloadSupport = true
     override val hasQuickSearch = false
-    override val supportedTypes = setOf(TvType.Movie)
+    override val supportedTypes = setOf(TvType.NSFW)
 
     // Keeps Cloudflare clearance cookies in memory across requests on this provider instance.
     private val cloudflare = CloudflareKiller()
@@ -66,7 +66,7 @@ class UncutmazaProvider : MainAPI() {
 
         // Every detail page is a single video (even titles containing "Web Series").
         // Related-video cards on the page are recommendations, not episodes.
-        return newMovieLoadResponse(detail.title, url, TvType.Movie, url) {
+        return newMovieLoadResponse(detail.title, url, TvType.NSFW, url) {
             this.posterUrl = detail.posterUrl
             this.plot = detail.plot
             this.tags = detail.tags
@@ -182,7 +182,7 @@ class UncutmazaProvider : MainAPI() {
     }
 
     private fun ListingItem.toSearchResponse(): SearchResponse {
-        return newMovieSearchResponse(title, url, TvType.Movie) {
+        return newMovieSearchResponse(title, url, TvType.NSFW) {
             this.posterUrl = this@toSearchResponse.posterUrl
             if (this@toSearchResponse.isHd) this.quality = SearchQuality.HD
         }

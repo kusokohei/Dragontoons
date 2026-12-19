@@ -1,5 +1,5 @@
 // Use an integer for CloudStream plugin version numbers.
-version = 2
+version = 3
 
 cloudstream {
     language = "en"
@@ -15,7 +15,8 @@ cloudstream {
      */
     status = 1
 
-    tvTypes = listOf("Movie")
+    // Adult site: "NSFW" makes CloudStream hide this extension until NSFW content is enabled in settings.
+    tvTypes = listOf("NSFW")
 
     iconUrl = "https://www.google.com/s2/favicons?domain=uncutmaza.cc&sz=%size%"
 }

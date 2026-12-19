@@ -7,7 +7,7 @@ Single-provider CloudStream 3 extension for **Uncutmaza** (`https://uncutmaza.cc
   `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/main/repo.json`
 - Plugin list inside `repo.json` (not the add-repository URL):
   `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/builds/plugins.json`
-- Extension version: `2` · status: `1` (Ok) · type: `Movie` only
+- Extension version: `3` · status: `1` (Ok) · type: `NSFW` (adult, marked with `tvTypes = listOf("NSFW")` and `supportedTypes = setOf(TvType.NSFW)`)
 
 ## Install
 
@@ -16,7 +16,8 @@ Single-provider CloudStream 3 extension for **Uncutmaza** (`https://uncutmaza.cc
    `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/main/repo.json`
    The same file is also published at `https://raw.githubusercontent.com/Kusokohei/Uncutmaza/builds/repo.json`.
    Do **not** enter the `plugins.json` link or the `github.com` page URL here — CloudStream needs the `repo.json` manifest and shows "Repository not found" for anything else.
-3. Install **Uncutmaza** from the list. If v1 was already installed, install the update to version 2.
+3. Enable adult content: **Settings → Providers → NSFW** (or tick NSFW under content types on the home screen). CloudStream hides NSFW extensions from the repository list until this is on.
+4. Install **Uncutmaza** from the list. If an older version was installed, install the update to version 3.
 
 ## What the extension does
 
@@ -24,7 +25,7 @@ Single-provider CloudStream 3 extension for **Uncutmaza** (`https://uncutmaza.cc
 | --- | --- |
 | `getMainPage` | Home `Latest Videos` (`/`) plus six tag/category sections (2026 Hindi Sex Video, Hindi Hot Web Series, Porn Web Series, Hindi Uncut Films, Ullu Originals Web Series, Niks Indian Porn). Pagination via `/page/N`. |
 | `search` | WordPress search form: `GET /?s=<query>`. |
-| `load` | Single `Movie` per detail page: title from `h1.entry-title`, poster from `og:image`, plot from `meta[name=description]`, year from `itemprop=uploadDate`, duration from `itemprop=duration`, tags from `.tags-list a.label`, related videos from `.under-video-block article.loop-video` as recommendations (not episodes). |
+| `load` | Single video entry (`TvType.NSFW`) per detail page: title from `h1.entry-title`, poster from `og:image`, plot from `meta[name=description]`, year from `itemprop=uploadDate`, duration from `itemprop=duration`, tags from `.tags-list a.label`, related videos from `.under-video-block article.loop-video` as recommendations (not episodes). |
 | `loadLinks` | Direct streams from `meta[itemprop=contentUrl]` and the FluidPlayer `<iframe srcdoc>` `<video><source>`, sent with the captured `Referer: https://uncutmaza.cc/`, `Origin` and `Accept: */*` headers. Any other known embeds go through CloudStream's built-in `loadExtractor`; unknown embeds are fetched and scanned for direct video URLs. Ad/placeholder hosts (`cdn.fluidplayer.com`, `magsrv.com`, Cloudflare, …) are ignored. |
 
 All site requests go through CloudStream's built-in `CloudflareKiller` interceptor because the site is behind Cloudflare. Direct CDN streams (`cdn2.ixifile.xyz`) needed no cookie in the captured traffic — only the `Referer` header.
@@ -38,7 +39,7 @@ All site requests go through CloudStream's built-in `CloudflareKiller` intercept
 
 ## Differences from the original generated module
 
-- Only `Movie` TV type and home sections that actually exist on the site (no `/tags`, `/actors` or detail-page sections).
+- Marked as adult (`NSFW`) instead of `Movie`, and only home sections that actually exist on the site are used (no `/tags`, `/actors` or detail-page sections).
 - Listing cards are restricted to `.videos-list article.loop-video` so the 30 duplicated carousel `.bx-clone` cards are not shown.
 - Detail pages are always one video (even titles containing "Web Series"); related cards are recommendations instead of being misread as episodes.
 - Streams carry the required `Referer`/`Origin` headers and ignore ad videos (`cdn.fluidplayer.com/static/blank.mp4`) and Cloudflare challenge iframes.
