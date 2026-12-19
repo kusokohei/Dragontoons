@@ -1,0 +1,26 @@
+# Gradle / Build outputs
+.gradle/
+.kotlin/
+**/build/
+*.cs3
+plugins.json
+*.log
+
+# Local capture files (not part of the extension)
+uploads/
+captures/
+module_src/
+
+# Android / Local environment
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
