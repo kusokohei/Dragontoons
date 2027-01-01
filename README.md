@@ -9,7 +9,7 @@
 <p><sub>An extension for the CloudStream 3 extension API, published automatically from this repository.</sub></p>
 
 <a href="#compatibility"><img src="https://img.shields.io/badge/Compatibility-CloudStream%203%20%E2%80%A2%20AnymeX-22d3ee?style=for-the-badge" alt="Compatible with CloudStream 3 and AnymeX"></a>
-<a href="https://raw.githubusercontent.com/Kusokohei/Dragontoons/builds/plugins.json"><img src="https://img.shields.io/badge/Extension-6-0ea5e9?style=for-the-badge" alt="Extension version 6"></a>
+<a href="https://raw.githubusercontent.com/Kusokohei/Dragontoons/builds/plugins.json"><img src="https://img.shields.io/badge/Extension-7-0ea5e9?style=for-the-badge" alt="Extension version 7"></a>
 <a href="#status"><img src="https://img.shields.io/badge/Status-Beta-f59e0b?style=for-the-badge" alt="Beta status"></a>
 
 <br><br>
@@ -36,7 +36,7 @@ Dragontoons brings the Dragontoons cartoon catalogue into your streaming app: ho
 
 | | |
 | --- | --- |
-| **Extension version** | 6 |
+| **Extension version** | 7 |
 | **Status** | Beta (status 3) |
 | **Package** | `com.dragontoons` |
 | **Module** | `Dragontoons/` |
@@ -198,7 +198,7 @@ For deeper diagnostics, enable **Keep a debug log**, reproduce the problem, then
 
 ## Development and releases
 
-- **Extension version:** `6` — integer version used by CloudStream for updates.
+- **Extension version:** `7` - integer version used by CloudStream for updates.
 - **Package:** `com.dragontoons` — plugin class `com.dragontoons.DragontoonsPlugin`.
 - **Module:** `Dragontoons/`.
 

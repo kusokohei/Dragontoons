@@ -45,27 +45,60 @@ class DragontoonsProvider : MainAPI() {
         val res = try {
             if (DragontoonsSettings.useCloudflare) cf.intercept(chain) else chain.proceed(chain.request())
         } catch (e: Throwable) {
-            // A host with a stripped down CloudflareKiller (AnymeX) must still get a plain request.
             log("  ! bypass failed: " + (e.message ?: e.javaClass.simpleName))
-            try { chain.proceed(chain.request()) } catch (e2: Throwable) { throw e }
+            throw e
         }
         log("  -> " + res.code)
         res
     }
 
-    private val plainInterceptor = okhttp3.Interceptor { chain -> chain.proceed(chain.request()) }
+    private val plainInterceptor = okhttp3.Interceptor { chain ->
+        log(chain.request().method + " " + chain.request().url)
+        val res = chain.proceed(chain.request())
+        log("  -> " + res.code)
+        res
+    }
 
     /** The site's cookies, kept from answer to answer as a browser does. */
     private val jar = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val codes = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    private suspend fun get(url: String, plain: Boolean = false): NiceResponse =
+    private suspend fun request(url: String, bypass: Boolean, sendCookies: Boolean = true): NiceResponse =
         app.get(
             url,
             headers = defaultHeaders,
-            cookies = if (!plain && url.startsWith(mainUrl)) jar else emptyMap(),
-            interceptor = if (plain) plainInterceptor else httpInterceptor
+            cookies = if (sendCookies && url.startsWith(mainUrl)) jar else emptyMap(),
+            interceptor = if (bypass) httpInterceptor else plainInterceptor
         )
+
+    /**
+     * Plain request first: the site answers normal requests without a challenge, and AnymeX's
+     * stripped CloudflareKiller can hang or fail before it ever gets an answer. The bypass is
+     * only used when the plain answer is a challenge.
+     */
+    private suspend fun get(url: String, plain: Boolean = false): NiceResponse {
+        val first = try {
+            request(url, bypass = false)
+        } catch (e: Throwable) {
+            log("$url plain failed: " + (e.message ?: e.javaClass.simpleName))
+            if (!plain && DragontoonsSettings.useCloudflare) return request(url, bypass = true)
+            throw e
+        }
+        val html = try { first.text } catch (_: Throwable) { "" }
+        if (plain || !DragontoonsSettings.useCloudflare || !isChallenge(first.code, html)) return first
+        log("$url challenged HTTP ${first.code}, retrying")
+        val second = runCatching { request(url, bypass = true) }.getOrNull()
+        if (second != null) {
+            val secondHtml = try { second.text } catch (_: Throwable) { "" }
+            if (!isChallenge(second.code, secondHtml)) return second
+        }
+        val third = runCatching { request(url, bypass = false, sendCookies = false) }.getOrNull()
+        if (third != null) {
+            val thirdHtml = try { third.text } catch (_: Throwable) { "" }
+            if (!isChallenge(third.code, thirdHtml)) return third
+        }
+        return second ?: first
+    }
 
     private suspend fun page(url: String): Document = get(url).page()
 
@@ -119,7 +152,15 @@ class DragontoonsProvider : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = query.trim()
-        if (q.isEmpty()) return emptyList()
+        if (q.isEmpty()) {
+            // Some hosts open the browse page through an empty search: show the popular row.
+            return try {
+                cardsOf("$mainUrl/").ifEmpty { catalogItems().take(HOME_LIMIT) }
+            } catch (e: Throwable) {
+                log("empty search failed: " + (e.message ?: e.javaClass.simpleName))
+                emptyList()
+            }
+        }
 
         // Captured: GET /search?q=doraemon  (searched for "doraemon")
         // The source site puts a Cloudflare challenge in front of /search when "q" is set. CloudStream
@@ -176,9 +217,9 @@ class DragontoonsProvider : MainAPI() {
      * without those cookies is the only thing that can get through when the first one is blocked.
      */
     private suspend fun cardsOf(url: String): List<SearchResponse> {
-        val first = loadCards(url)
-        if (first.cards.isNotEmpty() || !first.blocked || !url.startsWith(mainUrl)) return first.cards
-        val retry = loadCards(url, plain = true)
+        val first = loadCards(url, plain = true)
+        if (first.cards.isNotEmpty() || !first.blocked || !url.startsWith(mainUrl) || !DragontoonsSettings.useCloudflare) return first.cards
+        val retry = loadCards(url, plain = false)
         return retry.cards.ifEmpty { first.cards }
     }
 
@@ -249,6 +290,10 @@ class DragontoonsProvider : MainAPI() {
         val title = doc.selectFirst("h1")?.text().clean()?.let { tidy(it) }
             ?: facts.word("name")?.let { tidy(it) }
             ?: doc.selectFirst("meta[property=og:title]")?.attr("content").clean()?.let { cleanTitle(tidy(it)) }
+            ?: doc.title().clean()?.let { raw ->
+                val cut = listOf(" · ", " | ", " - ", " – ", " — ").map { raw.indexOf(it) }.filter { it > 0 }.minOrNull()
+                tidy(cleanTitle(if (cut == null) raw else raw.substring(0, cut)))
+            }?.takeIf { it.isNotBlank() }
             ?: return null
         val poster = fixUrlNull(doc.selectFirst("meta[property=og:image]")?.attr("content").clean())
             ?: doc.selectFirst(".poster img, [class*=poster] img, .thumb img, [class*=cover] img")?.let { posterOf(it) }
@@ -265,7 +310,7 @@ class DragontoonsProvider : MainAPI() {
         // Episodes: the site lists every season and episode (with names) in the page data Next.js
         // sends; the "More Episodes" pages it links to are extra sources with their own numbering.
         var episodes = runCatching { siteEpisodes(doc, url) }.getOrNull().orEmpty()
-        if (episodes.isEmpty()) episodes = episodesOf(doc.select("a.group.block[href~=(?i)(episode|[/-]ep[-/_.]?\\d|/s\\d+e\\d+|\\d+x\\d+|season|folge|bolum|capitulo|-tap-)]"))
+        if (episodes.isEmpty() && showUrlOf(url) != null) episodes = episodesOf(doc.select("a.group.block[href~=(?i)(episode|[/-]ep[-/_.]?\\d|/s\\d+e\\d+|\\d+x\\d+|season|folge|bolum|capitulo|-tap-)]"))
 
         return if (episodes.isNotEmpty()) {
             newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
@@ -276,7 +321,7 @@ class DragontoonsProvider : MainAPI() {
                 this.recommendations = recommendations
             }
         } else {
-            newMovieLoadResponse(title, url, TvType.Movie, url) {
+            newMovieLoadResponse(title, url, TvType.Movie, watchUrlOf(url) ?: url) {
                 this.posterUrl = poster
                 this.plot = plot
                 this.tags = tags
@@ -427,9 +472,17 @@ class DragontoonsProvider : MainAPI() {
         return if (slug.isBlank()) null else "$mainUrl/show/$slug"
     }
 
+    /** /watch/<slug> for a /title/<slug> page (the playable page of a movie-style title). */
+    private fun watchUrlOf(url: String): String? {
+        if (!url.startsWith("$mainUrl/title/")) return null
+        val slug = url.removePrefix("$mainUrl/title/").substringBefore('/').substringBefore('?').substringBefore('#')
+        return if (slug.isBlank()) null else "$mainUrl/watch/$slug"
+    }
+
     /**
-     * Episodes of a show: the show page and each "More Episodes" page under it are separate
-     * sources, and every source's episode page carries its whole season list with names.
+     * Episodes of a show: the show page links to one page per season (/show/slug/season),
+     * and each season page lists its episodes with names. "More Episodes" pages under the
+     * same show are separate sources.
      */
     private suspend fun siteEpisodes(doc: Document, url: String): List<Episode> {
         val showUrl = showUrlOf(url) ?: return emptyList()
@@ -440,59 +493,92 @@ class DragontoonsProvider : MainAPI() {
             if (!link.startsWith("$mainUrl/show/")) return@mapNotNull null
             val source = link.removePrefix("$mainUrl/show/").substringBefore('/').substringBefore('?').substringBefore('#')
             val text = (a.text() + " " + (a.selectFirst("img")?.attr("alt") ?: "")).trim()
-            if (source.startsWith("$slug-") && Regex("(?i)(extra|more episodes)").containsMatchIn(text)) source else null
+            if (source.isNotBlank() && source != slug && source.startsWith("$slug-") && Regex("(?i)(extra|more episodes)").containsMatchIn(text)) source else null
         }.distinct().take(6)
 
-        val sources = ArrayList<Pair<String, Document>>()
-        sources += slug to showDoc
-        for (alias in aliases) runCatching { page("$mainUrl/show/$alias") }.getOrNull()?.let { sources += alias to it }
-
         val out = ArrayList<Episode>()
-        sources.forEachIndexed { index, (source, sourceDoc) ->
-            val offset = if (index == 0) 0 else 1000 * index
-            out += sourceEpisodes(source, sourceDoc, offset)
+        out += sourceEpisodes(slug, showDoc, 0)
+        var offset = (out.maxOfOrNull { it.season ?: 0 } ?: 0) + 1
+        for (alias in aliases) {
+            val aliasDoc = runCatching { page("$mainUrl/show/$alias") }.getOrNull() ?: continue
+            val eps = sourceEpisodes(alias, aliasDoc, offset)
+            if (eps.isNotEmpty()) {
+                out += eps
+                offset = (eps.maxOfOrNull { it.season ?: offset } ?: offset) + 1
+            }
         }
-        return out.distinctBy { it.data }
+        return out.distinctBy { it.data }.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
     }
 
-    /** The episodes of one source, from the season list that its episode page carries. */
+    /** The episodes of one source, from its season pages. */
     private suspend fun sourceEpisodes(source: String, sourceDoc: Document, seasonOffset: Int): List<Episode> {
-        val base = "$mainUrl/show/$source/"
-        val first = sourceDoc.select("a[href]").mapNotNull { it.link() }
-            .firstOrNull { Regex("^" + Regex.escape(base) + "\\d+/\\d+/?$").matches(it.substringBefore('?')) }
-            ?: firstRefOf(sourceDoc)?.let { (s, e) -> base + s + "/" + e }
-            ?: return emptyList()
-        val doc = runCatching { page(first) }.getOrNull() ?: return emptyList()
-        val seasons = flightValue(flightOf(doc), "seasons")?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return emptyList()
+        val base = "$mainUrl/show/$source"
+        val seasonLinks = sourceDoc.select("a[href]").mapNotNull { a ->
+            val link = a.link()?.substringBefore('?')?.trimEnd('/') ?: return@mapNotNull null
+            if (!link.startsWith("$base/")) return@mapNotNull null
+            val rest = link.removePrefix("$base/")
+            if (Regex("^\\d+$").matches(rest)) rest.toIntOrNull() else null
+        }
+        val refs = episodeRefsOf(sourceDoc)
+        val seasons = (seasonLinks + refs.map { it.first }).distinct().sorted()
+        if (seasons.isEmpty()) return emptyList()
+
+        // Season pages are a few hundred KB each: fetch them a few at a time.
+        val pages = LinkedHashMap<Int, Document>()
+        for (chunk in seasons.chunked(5)) {
+            val fetched = coroutineScope {
+                chunk.map { sn -> async { sn to runCatching { page("$base/$sn") }.getOrNull() } }.awaitAll()
+            }
+            fetched.forEach { (sn, d) -> if (d != null) pages[sn] = d }
+        }
+
         val list = ArrayList<Episode>()
-        for (i in 0 until seasons.length()) {
-            val season = seasons.optJSONObject(i) ?: continue
-            val sn = season.optInt("number", -1).takeIf { it >= 0 } ?: continue
-            val eps = season.optJSONArray("episodes") ?: continue
-            for (k in 0 until eps.length()) {
-                val ep = eps.optJSONObject(k) ?: continue
-                val en = ep.optInt("number", -1).takeIf { it >= 0 } ?: continue
-                list += newEpisode(base + sn + "/" + en) {
-                    this.name = ep.optString("title").ifBlank { null }
+        val seen = HashSet<String>()
+        val doneSeasons = HashSet<Int>()
+        for (sn in seasons) {
+            val seasonDoc = pages[sn] ?: continue
+            val seasonUrl = "$base/$sn"
+            seasonDoc.select("a[href]").forEach { a ->
+                val link = a.link() ?: return@forEach
+                val clean = link.substringBefore('?').trimEnd('/')
+                if (!clean.startsWith("$seasonUrl/")) return@forEach
+                val en = clean.removePrefix("$seasonUrl/").toIntOrNull() ?: return@forEach
+                if (!seen.add("$sn/$en")) return@forEach
+                doneSeasons += sn
+                val name = a.selectFirst("p")?.text()?.clean()
+                    ?: a.selectFirst("img")?.attr("alt").clean()
+                    ?: "Episode $en"
+                list += newEpisode("$seasonUrl/$en") {
+                    this.name = name
                     this.season = sn + seasonOffset
                     this.episode = en
-                    this.posterUrl = ep.optString("image").takeIf { it.startsWith("http") }
+                    this.posterUrl = a.selectFirst("img")?.let { posterOf(it) }
                 }
             }
         }
-        return list
+        // A season page that failed (or listed nothing): use the show page's episode counts.
+        for ((sn, en) in refs) {
+            if (sn in doneSeasons || !seen.add("$sn/$en")) continue
+            list += newEpisode("$base/$sn/$en") {
+                this.name = "Episode $en"
+                this.season = sn + seasonOffset
+                this.episode = en
+            }
+        }
+        return list.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
     }
 
-    /** "episodeRefs":["1/1","1/2"] - the first season/episode pair of a source. */
-    private fun firstRefOf(doc: Document): Pair<Int, Int>? {
-        val arr = flightValue(flightOf(doc), "episodeRefs")?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return null
+    /** "episodeRefs":["1/1","1/2"] - every season/episode pair of a source. */
+    private fun episodeRefsOf(doc: Document): List<Pair<Int, Int>> {
+        val arr = flightValue(flightOf(doc), "episodeRefs")?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return emptyList()
+        val out = ArrayList<Pair<Int, Int>>()
         for (i in 0 until arr.length()) {
             val parts = arr.optString(i).split('/')
             val s = parts.getOrNull(0)?.toIntOrNull() ?: continue
             val e = parts.getOrNull(1)?.toIntOrNull() ?: continue
-            return s to e
+            out += s to e
         }
-        return null
+        return out
     }
 
     /** What the site tells search engines about a title (schema.org). */
@@ -559,6 +645,13 @@ class DragontoonsProvider : MainAPI() {
             return openAll(players, "$mainUrl/", subtitleCallback, callback)
         }
         val doc = page(data)
+
+        // Movie-style /title/<slug> pages play from their /watch/<slug> page.
+        val watch = watchUrlOf(data)
+        if (watch != null) {
+            val watchDoc = runCatching { page(watch) }.getOrNull()
+            if (watchDoc != null && siteLinks(watchDoc, watch, subtitleCallback, callback)) return true
+        }
 
         // The site's own player data
         if (siteLinks(doc, data, subtitleCallback, callback)) return true
