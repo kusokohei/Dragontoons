@@ -37,7 +37,7 @@ test('manifest exposes series and movie catalogs with id prefixes', () => {
   assert.deepEqual(manifest.idPrefixes, ['dt_series_', 'dt_movie_']);
   assert.equal(manifest.logo, 'https://addon.example.com/icon.png');
   const ids = manifest.catalogs.map((catalog) => `${catalog.type}:${catalog.id}`);
-  for (const expected of ['series:popular', 'series:cartoons', 'series:anime', 'series:search', 'movie:cartoon-movies', 'movie:anime-movies', 'movie:search']) {
+  for (const expected of ['series:popular', 'series:cartoons', 'series:search', 'movie:cartoon-movies', 'movie:search']) {
     assert.ok(ids.includes(expected), `missing catalog ${expected}`);
   }
   const searchCatalog = manifest.catalogs.find((c) => c.type === 'series' && c.id === 'search');

@@ -10,12 +10,10 @@ const searchExtra = [
 ];
 
 export const CATALOGS = [
-  { type: 'series', id: 'popular', name: 'Trending', extra: [skipExtra] },
+  { type: 'series', id: 'popular', name: 'Popular Shows', extra: [skipExtra] },
   { type: 'series', id: 'cartoons', name: 'Cartoons', extra: [skipExtra] },
-  { type: 'series', id: 'anime', name: 'Anime', extra: [skipExtra] },
   { type: 'series', id: 'search', name: 'Search', extra: searchExtra },
   { type: 'movie', id: 'cartoon-movies', name: 'Cartoon Movies', extra: [skipExtra] },
-  { type: 'movie', id: 'anime-movies', name: 'Anime Movies', extra: [skipExtra] },
   { type: 'movie', id: 'search', name: 'Search', extra: searchExtra },
 ];
 
@@ -25,7 +23,7 @@ export function buildManifest(baseUrl) {
     id: ADDON_ID,
     version: ADDON_VERSION,
     name: 'Dragontoons',
-    description: 'Cartoons and anime from Dragontoons: full series and movies with multi-server HLS and MP4 streams.',
+    description: 'Cartoons from Dragontoons: full series and movies with multi-server HLS and MP4 streams.',
     logo: base + '/icon.png',
     background: base + '/icon.png',
     types: ['series', 'movie'],

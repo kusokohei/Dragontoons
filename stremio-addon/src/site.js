@@ -436,11 +436,11 @@ export async function getCatalog(type, id, extra = {}) {
       cards = await getAllShows();
     }
   } else if (type === 'series' && (id === 'cartoons' || id === 'series')) {
-    cards = (await getAllShows()).filter((card) => id === 'series' || card.category === 'CARTOON');
+    cards = await getAllShows();
   } else if (type === 'series' && id === 'anime') {
     cards = (await getAllShows()).filter((card) => card.category === 'ANIME');
   } else if (type === 'movie' && (id === 'cartoon-movies' || id === 'movies')) {
-    cards = (await getAllMovies()).filter((card) => id === 'movies' || card.category === 'CARTOON');
+    cards = await getAllMovies();
   } else if (type === 'movie' && id === 'anime-movies') {
     cards = (await getAllMovies()).filter((card) => card.category === 'ANIME');
   }
@@ -599,87 +599,56 @@ const SEASON_CONCURRENCY = 6;
 
 export async function getSeriesEpisodes(seriesSlug) {
   return cache.wrap('series-episodes:' + seriesSlug, TTL.meta, async () => {
-    const base = await getShowBase(seriesSlug);
+    const info = await getShowBase(seriesSlug);
+    const refs = normalizeRefs(info.refs);
+    const seasons = [...new Set([...info.seasons, ...refs.map((pair) => pair[0])])]
+      .filter(Number.isInteger)
+      .sort((a, b) => a - b);
+    if (!seasons.length) return [];
 
-    // Fetch every extra "More Episodes" source page in parallel with the base.
-    const extraInfos = await Promise.all(base.sources
-      .filter((sourceInfo) => !sourceInfo.primary)
-      .map(async (sourceInfo) => {
-        try {
-          return await getShowBase(sourceInfo.source);
-        } catch (error) {
-          console.warn('[dragontoons] extra source failed:', sourceInfo.source, error.message);
-          return null;
-        }
-      }));
-    const infos = [base, ...extraInfos.filter(Boolean)];
-
-    // Plan seasons (with Stremio season offsets) for every source, then fetch all
-    // season pages together under one concurrency limit so a single slow source
-    // cannot hold up the rest.
-    const plans = [];
-    let offset = 0;
-    for (const info of infos) {
-      const refs = normalizeRefs(info.refs);
-      const seasons = [...new Set([...info.seasons, ...refs.map((pair) => pair[0])])]
-        .filter(Number.isInteger)
-        .sort((a, b) => a - b);
-      if (!seasons.length) continue;
-      plans.push({ info, refs, seasons, offset });
-      offset += Math.max(...seasons) + 1;
-    }
-
-    const tasks = [];
-    for (const plan of plans) {
-      for (const season of plan.seasons) tasks.push({ plan, season });
-    }
     const pages = new Map();
     let cursor = 0;
     const worker = async () => {
-      while (cursor < tasks.length) {
-        const { plan, season } = tasks[cursor++];
-        const key = plan.info.slug + ':' + season;
+      while (cursor < seasons.length) {
+        const season = seasons[cursor++];
         try {
-          pages.set(key, await fetchSeasonEpisodes(plan.info.slug, season));
+          pages.set(season, await fetchSeasonEpisodes(info.slug, season));
         } catch (error) {
-          console.warn('[dragontoons] season failed:', plan.info.slug, season, error.message);
-          pages.set(key, []);
+          console.warn('[dragontoons] season failed:', info.slug, season, error.message);
+          pages.set(season, []);
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(SEASON_CONCURRENCY, tasks.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(SEASON_CONCURRENCY, seasons.length) }, worker));
 
     const all = [];
-    for (const plan of plans) {
-      const { info, refs, seasons, offset: planOffset } = plan;
-      for (const sourceSeason of seasons) {
-        const seen = new Set();
-        const episodeList = pages.get(info.slug + ':' + sourceSeason) || [];
-        for (const episode of episodeList) {
-          seen.add(episode.episode);
-          all.push({
-            source: info.slug,
-            sourceSeason,
-            season: sourceSeason + planOffset,
-            episode: episode.episode,
-            name: episode.name || 'Episode ' + episode.episode,
-            thumbnail: episode.thumbnail || null,
-            duration: episode.duration || null,
-          });
-        }
-        for (const [refSeason, refEpisode] of refs) {
-          if (refSeason !== sourceSeason || seen.has(refEpisode)) continue;
-          seen.add(refEpisode);
-          all.push({
-            source: info.slug,
-            sourceSeason,
-            season: sourceSeason + planOffset,
-            episode: refEpisode,
-            name: 'Episode ' + refEpisode,
-            thumbnail: null,
-            duration: null,
-          });
-        }
+    for (const season of seasons) {
+      const seen = new Set();
+      const episodeList = pages.get(season) || [];
+      for (const episode of episodeList) {
+        seen.add(episode.episode);
+        all.push({
+          source: info.slug,
+          sourceSeason: season,
+          season,
+          episode: episode.episode,
+          name: episode.name || 'Episode ' + episode.episode,
+          thumbnail: episode.thumbnail || null,
+          duration: episode.duration || null,
+        });
+      }
+      for (const [refSeason, refEpisode] of refs) {
+        if (refSeason !== season || seen.has(refEpisode)) continue;
+        seen.add(refEpisode);
+        all.push({
+          source: info.slug,
+          sourceSeason: season,
+          season,
+          episode: refEpisode,
+          name: 'Episode ' + refEpisode,
+          thumbnail: null,
+          duration: null,
+        });
       }
     }
 
@@ -688,7 +657,7 @@ export async function getSeriesEpisodes(seriesSlug) {
       id: episodeVideoId(seriesSlug, episode),
     }));
     const unique = uniqBy(videos, (episode) => episode.id);
-    unique.sort((a, b) => a.season - b.season || a.episode - b.episode || a.source.localeCompare(b.source));
+    unique.sort((a, b) => a.season - b.season || a.episode - b.episode);
     return unique;
   });
 }
