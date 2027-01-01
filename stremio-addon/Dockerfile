@@ -15,4 +15,4 @@ RUN mkdir -p /app/.cache && chown -R node:node /app/.cache
 ENV PORT=7000
 EXPOSE 7000
 USER node
-CMD ["node", "server.js"]
+ENTRYPOINT ["node", "server.js"]
