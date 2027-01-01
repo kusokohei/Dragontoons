@@ -1010,26 +1010,37 @@ export async function getStreams(type, id, options = {}) {
   }
 
   const { episodeLabel, streams } = await getStreamsForPage(pageUrl, cacheKey);
-  return streams.map((stream) => {
+  const bingeGroup = 'dragontoons-' + [
+    parsed.slug,
+    parsed.source || 'movie',
+    parsed.season ?? '',
+    parsed.episode ?? '',
+  ].join('-');
+  const out = [];
+  for (const stream of streams) {
     // Long-segment legacy/fast streams from workers.dev go through the add-on's
     // HLS proxy, which splits them into ~2 s keyframe-aligned sub-segments so
     // seeking does not stall while a 40 s segment downloads.
     const proxyUrl = baseUrl ? createProxyUrl(baseUrl, stream.url) : stream.url;
-    const result = {
-      name: 'Dragontoons\n' + stream.label + (proxyUrl !== stream.url ? ' (Fast Seek)' : ''),
+    const isProxied = proxyUrl !== stream.url;
+    out.push({
+      name: 'Dragontoons\n' + stream.label + (isProxied ? ' (Fast Seek)' : ''),
       title: (episodeLabel ? episodeLabel + '\n' : '') + stream.quality + ' • ' + stream.kind,
       url: proxyUrl,
-      behaviorHints: {
-        bingeGroup: 'dragontoons-' + [
-          parsed.slug,
-          parsed.source || 'movie',
-          parsed.season ?? '',
-          parsed.episode ?? '',
-        ].join('-'),
-      },
-    };
-    return result;
-  });
+      behaviorHints: { bingeGroup },
+    });
+    // Also expose the direct URL so players can connect from the user's own IP if
+    // a shared host (like Beamup) gets HTTP 429 rate-limited by workers.dev.
+    if (isProxied) {
+      out.push({
+        name: 'Dragontoons\n' + stream.label + ' (Direct)',
+        title: (episodeLabel ? episodeLabel + '\n' : '') + stream.quality + ' • ' + stream.kind,
+        url: stream.url,
+        behaviorHints: { bingeGroup },
+      });
+    }
+  }
+  return out;
 }
 
 export const _test = {
