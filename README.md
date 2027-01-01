@@ -4,7 +4,7 @@
 
 <h1 align="center">Dragontoons</h1>
 
-<p><strong>Movies, TV series and cartoons with multi-server playback, full season data and subtitles — built for CloudStream 3 and AnymeX.</strong></p>
+<p><strong>Cartoons with multi-server playback, full season data and subtitles — built for CloudStream 3 and AnymeX.</strong></p>
 
 <p><sub>An extension for the CloudStream 3 extension API, published automatically from this repository.</sub></p>
 
@@ -25,7 +25,7 @@
 > [!IMPORTANT]
 > **Dragontoons is a CloudStream 3 extension.** It installs from a CloudStream repository and runs in **CloudStream 3**, **AnymeX** (through its CloudStream extension support) and compatible CloudStream 3 forks.
 
-Dragontoons brings the Dragontoons catalogue into your streaming app: home rows for **Popular, Latest, Movies, TV Shows, Collections, Watchlist, Community, Leaderboard and Profile**, full title details, seasons and episodes, multi-server playback links and subtitles.
+Dragontoons brings the Dragontoons cartoon catalogue into your streaming app: home rows for **Popular, Latest, Collections, Watchlist, Community, Leaderboard and Profile**, full cartoon details, seasons and episodes, multi-server playback links and subtitles.
 
 > [!NOTE]
 > Dragontoons is a client-side extension — **not a media host, scraper service or streaming service**. Media is provided by the Dragontoons source site; this repository only contains extension code and build configuration.
@@ -40,7 +40,8 @@ Dragontoons brings the Dragontoons catalogue into your streaming app: home rows 
 | **Status** | Beta (status 3) |
 | **Package** | `com.dragontoons` |
 | **Module** | `Dragontoons/` |
-| **Supported types** | Movie · TV Series · Cartoon |
+| **Supported types** | Cartoon |
+| **Content** | Cartoons only — no movies or TV series |
 | **Language** | English |
 
 ---
@@ -105,7 +106,7 @@ Updates arrive through the same repository whenever a new build is published. If
 
 ### 2. Open Dragontoons
 
-Open any movie, series or cartoon from a home row or search, pick an episode, then choose a server or quality to play.
+Open any cartoon from a home row or search, pick an episode, then choose a server or quality to play.
 
 ---
 
@@ -113,7 +114,7 @@ Open any movie, series or cartoon from a home row or search, pick an episode, th
 
 | | |
 | --- | --- |
-| **🏠 Full home rows** | Popular, Latest, Movies, TV Shows, Collections, Watchlist, Community, Leaderboard and Profile rows from the source site. |
+| **🏠 Full home rows** | Popular, Latest, Collections, Watchlist, Community, Leaderboard and Profile rows from the source site. |
 | **🔎 Search with fallback** | Searches the site directly; when a Cloudflare challenge blocks search, it filters the public catalogue pages locally instead of returning empty results. |
 | **🛡️ Cloudflare handling** | Solves site challenges through CloudflareKiller when available, retries with plain requests on hosts with a reduced runtime, and detects challenge pages explicitly. |
 | **🎬 Rich title details** | Poster, plot, tags, year and recommendations from the title page, plus optional metadata enrichment. |
@@ -121,7 +122,7 @@ Open any movie, series or cartoon from a home row or search, pick an episode, th
 | **▶️ Multi-server playback** | The site's own player servers, Hydrax quality responses (direct MP4), HLS playlists, embedded players and generic extractors, probed in parallel. |
 | **🎚️ Quality labels** | Resolution is read from server labels, quality lists and stream URLs and shown on each link. |
 | **💬 Subtitles** | Subtitle tracks found on the page (VTT, SRT, ASS) and English subtitles from OpenSubtitles v3 when a title is matched. |
-| **🧩 Metadata enrichment** | Matches titles to IMDb (via Cinemeta) or AniList/MAL (anime), filling missing plot, genres, cast, rating, background, logo, trailer and episode details. Never overwrites data from the site. |
+| **🧩 Metadata enrichment** | Matches cartoon titles to IMDb (via Cinemeta) or AniList/MAL (anime), filling missing plot, genres, cast, rating, background, logo, trailer and episode details. Never overwrites data from the site. |
 | **⚡ Catalogue cache** | Public catalogue pages are cached for 15 minutes so the fallback home and search stay fast on repeat visits. |
 | **🧰 Built-in diagnostics** | Connection test and a debug log of requests, responses and errors — view or clear it from the settings dialog. |
 
@@ -162,7 +163,7 @@ Dragontoons resolves playable links in this order:
 ### Subtitles
 
 - Subtitle files referenced in the page data or player responses (VTT, SRT, ASS) are attached to the episode.
-- **OpenSubtitles v3** is queried for English subtitles when a movie or series is matched to an IMDb ID; anime is matched through AniList and the ani.zip mappings.
+- **OpenSubtitles v3** is queried for English subtitles when a cartoon is matched to an IMDb ID; anime titles are matched through AniList and the ani.zip mappings.
 - Subtitle display and track selection are handled by your player.
 
 > [!NOTE]
