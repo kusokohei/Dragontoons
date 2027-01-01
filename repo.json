@@ -1,0 +1,8 @@
+{
+  "name": "Toonix",
+  "description": "Toonix CloudStream extension repository",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/kusokohei/Toonix/builds/plugins.json"
+  ]
+}
