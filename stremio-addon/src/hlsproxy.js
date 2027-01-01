@@ -33,6 +33,19 @@ let upstreamStream = null;
 let cacheDir = DEFAULT_CACHE_DIR;
 const sessions = new Map();
 let sweeper = null;
+let rateLimitedUntil = 0;
+
+export function isProxyRateLimited() {
+  return Date.now() < rateLimitedUntil;
+}
+
+function noteUpstreamError(error) {
+  if (error && /\bHTTP 429\b/.test(String(error.message || error))) {
+    rateLimitedUntil = Date.now() + 2 * 60 * 1000;
+    return true;
+  }
+  return false;
+}
 
 export function configureHlsProxy({ fetchBuffer, fetchStream, directory } = {}) {
   if (typeof fetchBuffer === 'function') upstreamFetch = fetchBuffer;
@@ -373,16 +386,26 @@ export function parseTsGops(buffer, { includeTail = true } = {}) {
 
 async function fetchUpstream(url, options = {}) {
   if (!upstreamFetch) throw new Error('HLS proxy upstream is not configured');
-  return upstreamFetch(url, options);
+  try {
+    return await upstreamFetch(url, options);
+  } catch (error) {
+    noteUpstreamError(error);
+    throw error;
+  }
 }
 
 async function fetchUpstreamStream(url, options = {}) {
-  if (!upstreamStream) {
-    // Fall back to a buffered request when streaming is unavailable.
-    const result = await fetchUpstream(url, options);
-    return { ...result, stream: null };
+  try {
+    if (!upstreamStream) {
+      // Fall back to a buffered request when streaming is unavailable.
+      const result = await fetchUpstream(url, options);
+      return { ...result, stream: null };
+    }
+    return await upstreamStream(url, options);
+  } catch (error) {
+    noteUpstreamError(error);
+    throw error;
   }
-  return upstreamStream(url, options);
 }
 
 async function loadPlaylist(session, url) {
@@ -696,6 +719,7 @@ async function pumpJob(session, job) {
       try {
         result = await fetchUpstreamStream(job.url, { timeout: 60000, headers });
       } catch (error) {
+        if (noteUpstreamError(error)) throw error;
         attempts += 1;
         if (attempts > 4 || job.evicted) throw error;
         await sleep(400 * attempts);

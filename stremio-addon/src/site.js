@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { configureHlsProxy, createProxyUrl } from './hlsproxy.js';
+import { configureHlsProxy, createProxyUrl, isProxyRateLimited } from './hlsproxy.js';
 import {
   extractCards,
   extractFlight,
@@ -916,8 +916,75 @@ export async function extractStreams(pageUrl) {
   return { episodeLabel, streams };
 }
 
+function qualityFromResolution(width, height) {
+  if (width >= 3600 || height >= 2000) return '4K';
+  if (width >= 2400 || height >= 1350) return '1440p';
+  if (width >= 1800 || height >= 1000) return '1080p';
+  if (width >= 1200 || height >= 680) return '720p';
+  if (width >= 800 || height >= 450) return '480p';
+  if (width >= 600 || height >= 330) return '360p';
+  if (width >= 400 || height >= 220) return '240p';
+  return height > 0 ? `${height}p` : 'Auto';
+}
+
+function qualityScore(quality) {
+  if (quality === '4K') return 2160;
+  const match = /(\d{3,4})p/i.exec(String(quality || ''));
+  return match ? Number(match[1]) : 0;
+}
+
+async function expandHlsQualities(stream) {
+  if (stream.kind !== 'HLS' || stream.quality !== 'Auto') return [stream];
+  // Avoid probing workers.dev playlists from the server when rate-limited.
+  if (isProxyRateLimited() && /\.workers\.dev/i.test(stream.url)) return [stream];
+  try {
+    const page = await fetchPage(stream.url, { referer: SITE_BASE + '/', timeout: 3500, retries: 1, accept: '*/*' });
+    const text = page.text || '';
+    if (!/#EXT-X-STREAM-INF/i.test(text)) return [stream];
+    const hasSeparateAudio = /#EXT-X-MEDIA:[^\n]*URI=/i.test(text);
+    const lines = text.split(/\r?\n/);
+    const variants = [];
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!/^#EXT-X-STREAM-INF:/i.test(line)) continue;
+      const resMatch = /RESOLUTION=(\d+)x(\d+)/i.exec(line);
+      const bwMatch = /BANDWIDTH=(\d+)/i.exec(line);
+      let j = i + 1;
+      while (j < lines.length && (!lines[j].trim() || lines[j].trim().startsWith('#'))) j++;
+      const uri = lines[j]?.trim();
+      const abs = uri ? absoluteUrl(uri, page.url) : null;
+      if (resMatch && abs) {
+        const w = Number(resMatch[1]);
+        const h = Number(resMatch[2]);
+        const bw = bwMatch ? Number(bwMatch[1]) : 0;
+        variants.push({ quality: qualityFromResolution(w, h), bw, url: abs });
+      }
+      i = j;
+    }
+    if (!variants.length) return [stream];
+    variants.sort((a, b) => qualityScore(b.quality) - qualityScore(a.quality) || b.bw - a.bw);
+    if (hasSeparateAudio || variants.length === 1) {
+      return [{ ...stream, quality: variants[0].quality }];
+    }
+    const seenQ = new Set();
+    const out = [];
+    for (const v of variants) {
+      if (seenQ.has(v.quality)) continue;
+      seenQ.add(v.quality);
+      out.push({ ...stream, url: v.url, quality: v.quality });
+    }
+    return out;
+  } catch {
+    return [stream];
+  }
+}
+
 async function getStreamsForPage(pageUrl, cacheKey) {
-  return cache.wrap(cacheKey, TTL.stream, () => extractStreams(pageUrl));
+  return cache.wrap(cacheKey, TTL.stream, async () => {
+    const result = await extractStreams(pageUrl);
+    const expanded = await Promise.all(result.streams.map(expandHlsQualities));
+    return { episodeLabel: result.episodeLabel, streams: expanded.flat() };
+  });
 }
 
 // ---------------------------------------------------------------- public resource handlers
@@ -1016,29 +1083,30 @@ export async function getStreams(type, id, options = {}) {
     parsed.season ?? '',
     parsed.episode ?? '',
   ].join('-');
+  const rateLimited = isProxyRateLimited();
   const out = [];
   for (const stream of streams) {
+    const qSuffix = stream.quality && stream.quality !== 'Auto' ? ' ' + stream.quality : '';
+    const title = (episodeLabel ? episodeLabel + '\n' : '') + stream.quality + ' • ' + stream.kind;
     // Long-segment legacy/fast streams from workers.dev go through the add-on's
     // HLS proxy, which splits them into ~2 s keyframe-aligned sub-segments so
     // seeking does not stall while a 40 s segment downloads.
-    const proxyUrl = baseUrl ? createProxyUrl(baseUrl, stream.url) : stream.url;
+    const proxyUrl = (!rateLimited && baseUrl) ? createProxyUrl(baseUrl, stream.url) : stream.url;
     const isProxied = proxyUrl !== stream.url;
-    out.push({
-      name: 'Dragontoons\n' + stream.label + (isProxied ? ' (Fast Seek)' : ''),
-      title: (episodeLabel ? episodeLabel + '\n' : '') + stream.quality + ' • ' + stream.kind,
-      url: proxyUrl,
-      behaviorHints: { bingeGroup },
-    });
-    // Also expose the direct URL so players can connect from the user's own IP if
-    // a shared host (like Beamup) gets HTTP 429 rate-limited by workers.dev.
     if (isProxied) {
       out.push({
-        name: 'Dragontoons\n' + stream.label + ' (Direct)',
-        title: (episodeLabel ? episodeLabel + '\n' : '') + stream.quality + ' • ' + stream.kind,
-        url: stream.url,
+        name: 'Dragontoons\n' + stream.label + qSuffix + ' (Fast Seek)',
+        title,
+        url: proxyUrl,
         behaviorHints: { bingeGroup },
       });
     }
+    out.push({
+      name: 'Dragontoons\n' + stream.label + qSuffix + (isProxied ? ' (Direct)' : ''),
+      title,
+      url: stream.url,
+      behaviorHints: { bingeGroup },
+    });
   }
   return out;
 }
