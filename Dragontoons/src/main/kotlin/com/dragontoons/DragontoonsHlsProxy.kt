@@ -5,7 +5,6 @@ import android.util.Log
 import com.lagradost.cloudstream3.app
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -25,6 +24,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -451,17 +452,17 @@ object DragontoonsHlsProxy {
     }
 
     private fun waitForCompletion(job: SegmentJob) {
-        synchronized(job.monitor) {
+        job.lock.withLock {
             while (!job.complete.get() && job.error == null && !job.session.closed.get()) {
-                job.monitor.wait(1000)
+                job.cond.await(1000, TimeUnit.MILLISECONDS)
             }
         }
     }
 
     private fun readSliceFromJob(job: SegmentJob, gopIndex: Int, plannedCount: Int): ByteArray {
-        synchronized(job.monitor) {
+        job.lock.withLock {
             while (!job.complete.get() && job.error == null && job.slices.size <= gopIndex && !job.session.closed.get()) {
-                job.monitor.wait(500)
+                job.cond.await(500, TimeUnit.MILLISECONDS)
             }
             job.error?.let { throw it }
             if (!job.complete.get()) {
@@ -518,13 +519,13 @@ object DragontoonsHlsProxy {
                         sinceParse = 0
                         val snapshot = acc.toByteArray()
                         val parsed = parseTsGops(snapshot, includeTail = false)
-                        synchronized(job.monitor) {
+                        job.lock.withLock {
                             job.buffer = snapshot
                             if (parsed != null) {
                                 job.slices = parsed.slices
                                 job.patPmtBytes = parsed.patPmtBytes
                             }
-                            job.monitor.notifyAll()
+                            job.cond.signalAll()
                         }
                     }
                 }
@@ -538,20 +539,20 @@ object DragontoonsHlsProxy {
                 val file = File(dir, sha1(job.url) + ".ts")
                 file.writeBytes(full)
 
-                synchronized(job.monitor) {
+                job.lock.withLock {
                     job.slices = slices
                     job.patPmtBytes = patPmt
                     job.file = file
                     job.buffer = null
                     job.complete.set(true)
-                    job.monitor.notifyAll()
+                    job.cond.signalAll()
                 }
                 session.recordDiskFile(job.key, file, full.size.toLong())
             }
         } catch (e: Throwable) {
-            synchronized(job.monitor) {
+            job.lock.withLock {
                 job.error = e
-                job.monitor.notifyAll()
+                job.cond.signalAll()
             }
         }
     }
@@ -807,7 +808,8 @@ object DragontoonsHlsProxy {
         val url: String,
         val session: Session,
     ) {
-        val monitor = Object()
+        val lock = ReentrantLock()
+        val cond = lock.newCondition()
         val complete = AtomicBoolean(false)
         val evicted = AtomicBoolean(false)
         val lastUsed = AtomicLong(System.currentTimeMillis())
@@ -854,7 +856,7 @@ object DragontoonsHlsProxy {
         fun close() {
             closed.set(true)
             jobs.values.forEach { job ->
-                synchronized(job.monitor) { job.monitor.notifyAll() }
+                job.lock.withLock { job.cond.signalAll() }
             }
             jobs.clear()
             runCatching { File(cacheRoot, id).deleteRecursively() }
