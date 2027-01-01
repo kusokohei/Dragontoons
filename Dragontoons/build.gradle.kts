@@ -1,5 +1,5 @@
 // Use an integer for CloudStream plugin version numbers.
-version = 8
+version = 9
 
 cloudstream {
     language = "en"

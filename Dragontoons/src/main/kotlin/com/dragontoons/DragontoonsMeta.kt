@@ -53,10 +53,10 @@ private object DragontoonsMetaImpl {
     private val ANIME = setOf(TvType.Anime, TvType.AnimeMovie, TvType.OVA)
     private val VIDEO = setOf(TvType.Movie, TvType.TvSeries, TvType.AsianDrama, TvType.Cartoon, TvType.Documentary)
 
-    /** Never throws and never takes longer than ~7 s; returns [resp] (enriched in place). */
+    /** Never throws and never takes longer than ~3 s; returns [resp] (enriched in place). */
     suspend fun enrich(resp: LoadResponse): LoadResponse {
         try {
-            withTimeoutOrNull(7_000L) {
+            withTimeoutOrNull(3_000L) {
                 when (resp.type) {
                     in ANIME -> anime(resp)
                     in VIDEO -> video(resp)

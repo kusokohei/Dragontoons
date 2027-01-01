@@ -100,7 +100,21 @@ class DragontoonsProvider : MainAPI() {
         return second ?: first
     }
 
-    private suspend fun page(url: String): Document = get(url).page()
+    private val pageCache = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, Pair<Long, Document>>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Document>>?): Boolean = size > 60
+        }
+    )
+
+    private suspend fun page(url: String): Document {
+        val now = System.currentTimeMillis()
+        pageCache[url]?.takeIf { now - it.first < 10 * 60 * 1000L }?.let { return it.second }
+        val doc = get(url).page()
+        if (!isChallenge(200, doc.html())) {
+            pageCache[url] = now to doc
+        }
+        return doc
+    }
 
     /** With the address of the page, so that links like "view.php?id=1" lead where they should. */
     private fun NiceResponse.page(): Document {
@@ -305,8 +319,8 @@ class DragontoonsProvider : MainAPI() {
         val year = yearOf(doc) ?: facts.word("datePublished", "dateCreated", "startDate", "releaseDate")?.take(4)?.toIntOrNull()
         val recommendations = doc.select(CARDS).mapNotNull { it.toSearchResult() }.distinctBy { it.url }.filter { it.url != url }
 
-        // Episodes: the site lists every season and episode (with names) in the page data Next.js
-        // sends; the "More Episodes" pages it links to are extra sources with their own numbering.
+        // Episodes: the site lists every season on /show/<slug> (/show/<slug>/<season>),
+        // and each season page lists its episodes with names.
         var episodes = runCatching { siteEpisodes(doc, url) }.getOrNull().orEmpty()
         if (episodes.isEmpty() && showUrlOf(url) != null) episodes = episodesOf(doc.select("a.group.block[href~=(?i)(episode|[/-]ep[-/_.]?\\d|/s\\d+e\\d+|\\d+x\\d+|season|folge|bolum|capitulo|-tap-)]"))
 
@@ -479,37 +493,17 @@ class DragontoonsProvider : MainAPI() {
 
     /**
      * Episodes of a show: the show page links to one page per season (/show/slug/season),
-     * and each season page lists its episodes with names. "More Episodes" pages under the
-     * same show are separate sources.
+     * and each season page lists its episodes with names.
      */
     private suspend fun siteEpisodes(doc: Document, url: String): List<Episode> {
         val showUrl = showUrlOf(url) ?: return emptyList()
         val slug = showUrl.substringAfterLast('/')
         val showDoc = if (url.substringBefore('?').trimEnd('/') == showUrl) doc else page(showUrl)
-        val aliases = showDoc.select("a[href]").mapNotNull { a ->
-            val link = a.link() ?: return@mapNotNull null
-            if (!link.startsWith("$mainUrl/show/")) return@mapNotNull null
-            val source = link.removePrefix("$mainUrl/show/").substringBefore('/').substringBefore('?').substringBefore('#')
-            val text = (a.text() + " " + (a.selectFirst("img")?.attr("alt") ?: "")).trim()
-            if (source.isNotBlank() && source != slug && source.startsWith("$slug-") && Regex("(?i)(extra|more episodes)").containsMatchIn(text)) source else null
-        }.distinct().take(6)
-
-        val out = ArrayList<Episode>()
-        out += sourceEpisodes(slug, showDoc, 0)
-        var offset = (out.maxOfOrNull { it.season ?: 0 } ?: 0) + 1
-        for (alias in aliases) {
-            val aliasDoc = runCatching { page("$mainUrl/show/$alias") }.getOrNull() ?: continue
-            val eps = sourceEpisodes(alias, aliasDoc, offset)
-            if (eps.isNotEmpty()) {
-                out += eps
-                offset = (eps.maxOfOrNull { it.season ?: offset } ?: offset) + 1
-            }
-        }
-        return out.distinctBy { it.data }.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
+        return sourceEpisodes(slug, showDoc).distinctBy { it.data }
     }
 
-    /** The episodes of one source, from its season pages. */
-    private suspend fun sourceEpisodes(source: String, sourceDoc: Document, seasonOffset: Int): List<Episode> {
+    /** The episodes of a show, from its season pages. */
+    private suspend fun sourceEpisodes(source: String, sourceDoc: Document): List<Episode> {
         val base = "$mainUrl/show/$source"
         val seasonLinks = sourceDoc.select("a[href]").mapNotNull { a ->
             val link = a.link()?.substringBefore('?')?.trimEnd('/') ?: return@mapNotNull null
@@ -521,13 +515,22 @@ class DragontoonsProvider : MainAPI() {
         val seasons = (seasonLinks + refs.map { it.first }).distinct().sorted()
         if (seasons.isEmpty()) return emptyList()
 
-        // Season pages are a few hundred KB each: fetch them a few at a time.
-        val pages = LinkedHashMap<Int, Document>()
-        for (chunk in seasons.chunked(5)) {
-            val fetched = coroutineScope {
-                chunk.map { sn -> async { sn to runCatching { page("$base/$sn") }.getOrNull() } }.awaitAll()
-            }
-            fetched.forEach { (sn, d) -> if (d != null) pages[sn] = d }
+        // Season pages are a few hundred KB each: fetch them with a bounded 6-worker pool
+        // so one slow season page doesn't stall a whole chunk.
+        val pages = java.util.concurrent.ConcurrentHashMap<Int, Document>()
+        val nextIdx = java.util.concurrent.atomic.AtomicInteger(0)
+        coroutineScope {
+            val workers = minOf(6, seasons.size)
+            List(workers) {
+                async {
+                    while (true) {
+                        val idx = nextIdx.getAndIncrement()
+                        if (idx >= seasons.size) break
+                        val sn = seasons[idx]
+                        runCatching { page("$base/$sn") }.getOrNull()?.let { pages[sn] = it }
+                    }
+                }
+            }.awaitAll()
         }
 
         val list = ArrayList<Episode>()
@@ -548,7 +551,7 @@ class DragontoonsProvider : MainAPI() {
                     ?: "Episode $en"
                 list += newEpisode("$seasonUrl/$en") {
                     this.name = name
-                    this.season = sn + seasonOffset
+                    this.season = sn
                     this.episode = en
                     this.posterUrl = a.selectFirst("img")?.let { posterOf(it) }
                 }
@@ -559,7 +562,7 @@ class DragontoonsProvider : MainAPI() {
             if (sn in doneSeasons || !seen.add("$sn/$en")) continue
             list += newEpisode("$base/$sn/$en") {
                 this.name = "Episode $en"
-                this.season = sn + seasonOffset
+                this.season = sn
                 this.episode = en
             }
         }
@@ -699,6 +702,10 @@ class DragontoonsProvider : MainAPI() {
         playlist(flightValue(flight, "fastSrc"), null)
 
         val servers = flightValue(flight, "servers")?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return found
+        val directUrls = ArrayList<Pair<String, String>>()
+        val asyncTasks = ArrayList<Pair<String, String>>()
+        val embedFallbacks = ArrayList<Pair<String, String>>()
+
         for (i in 0 until servers.length()) {
             val server = servers.optJSONObject(i) ?: continue
             val key = server.optString("key").trim()
@@ -722,17 +729,37 @@ class DragontoonsProvider : MainAPI() {
             for ((src, srcLabel) in sources) {
                 val url = DragontoonsPlayer.absolute(src, mainUrl) ?: continue
                 when {
-                    url.contains("/api/hydrax/") -> if (hydraxLinks(url, srcLabel, pageUrl, callback) == true) found = true
-                    url.contains("/api/stream/") || DragontoonsPlayer.isMedia(url) -> playlist(url, srcLabel)
-                    else -> if (DragontoonsPlayer.open(url, name, pageUrl, subtitleCallback, callback, srcLabel)) found = true
+                    url.contains("/api/stream/") || DragontoonsPlayer.isMedia(url) -> directUrls += url to srcLabel
+                    else -> asyncTasks += url to srcLabel
                 }
             }
-            // A player on another site, when the site's own servers gave nothing
             val embed = server.optString("embedSrc").trim()
-            if (!found && embed.isNotEmpty()) {
-                val url = DragontoonsPlayer.absolute(embed, mainUrl)
-                if (url != null && DragontoonsPlayer.open(url, name, pageUrl, subtitleCallback, callback, label)) found = true
+            if (embed.isNotEmpty()) {
+                DragontoonsPlayer.absolute(embed, mainUrl)?.let { embedFallbacks += it to label }
             }
+        }
+
+        for ((url, srcLabel) in directUrls) {
+            playlist(url, srcLabel)
+        }
+        if (asyncTasks.isNotEmpty()) {
+            val anyAsync = coroutineScope {
+                asyncTasks.map { (url, srcLabel) ->
+                    async {
+                        if (url.contains("/api/hydrax/")) hydraxLinks(url, srcLabel, pageUrl, callback) == true
+                        else DragontoonsPlayer.open(url, name, pageUrl, subtitleCallback, callback, srcLabel)
+                    }
+                }.awaitAll().any { it }
+            }
+            if (anyAsync) found = true
+        }
+        if (!found && embedFallbacks.isNotEmpty()) {
+            val anyEmbed = coroutineScope {
+                embedFallbacks.map { (url, label) ->
+                    async { DragontoonsPlayer.open(url, name, pageUrl, subtitleCallback, callback, label) }
+                }.awaitAll().any { it }
+            }
+            if (anyEmbed) found = true
         }
         return found
     }

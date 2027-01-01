@@ -8,6 +8,7 @@ import com.lagradost.cloudstream3.plugins.Plugin
 class DragontoonsPlugin : Plugin() {
     override fun load(context: Context) {
         DragontoonsSettings.init(context)
+        DragontoonsHlsProxy.init(context)
         registerMainAPI(DragontoonsProvider())
         openSettings = { ctx -> DragontoonsSettings.show(ctx) }
     }

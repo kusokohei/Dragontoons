@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 object DragontoonsLinks {
     private const val TAG = "DragontoonsLinks"
-    private const val PROBE_TIMEOUT_MS = 6_000L
+    private const val PROBE_TIMEOUT_MS = 3_500L
     private const val MAX_PLAYLIST_BYTES = 1_000_000L
 
     suspend fun process(
@@ -63,8 +63,26 @@ object DragontoonsLinks {
         }
 
         val wrapped: (ExtractorLink) -> Unit = { link ->
-            // isActive: a link that arrives after loadLinks has ended can't start a check, only be passed on
-            if (this@coroutineScope.isActive && shouldProbe(link)) {
+            // Proxy long-segment workers.dev /api/stream/ HLS links for fast start and seeking
+            // without waiting on a 2-round-trip playlist probe.
+            if (link::class == ExtractorLink::class &&
+                link.type == ExtractorLinkType.M3U8 &&
+                DragontoonsHlsProxy.isCandidate(link.url)
+            ) {
+                val proxiedUrl = DragontoonsHlsProxy.wrap(link.url, link.getAllHeaders())
+                val proxied = if (proxiedUrl != link.url) {
+                    newExtractorLink(link.source, link.name, proxiedUrl, ExtractorLinkType.M3U8) {
+                        this.referer = link.referer
+                        this.quality = link.quality
+                        this.headers = link.headers
+                        this.extractorData = link.extractorData
+                        this.audioTracks = link.audioTracks
+                    }
+                } else {
+                    link
+                }
+                deliver(proxied)
+            } else if (this@coroutineScope.isActive && shouldProbe(link)) {
                 jobs += this@coroutineScope.launch {
                     val verified = try {
                         withTimeoutOrNull(PROBE_TIMEOUT_MS) { verify(link) }
