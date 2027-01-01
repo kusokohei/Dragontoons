@@ -10,6 +10,7 @@ import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import com.lagradost.nicehttp.NiceResponse
@@ -293,7 +294,12 @@ class DragontoonsProvider : MainAPI() {
 
     // ---------------------------------------------------------------- title page
 
-    override suspend fun load(url: String): LoadResponse? = loadPage(url)?.let { DragontoonsMeta.enrich(it) }
+    override suspend fun load(url: String): LoadResponse? {
+        val startMs = System.currentTimeMillis()
+        val resp = loadPage(url) ?: return null
+        val remaining = 12_000L - (System.currentTimeMillis() - startMs)
+        return if (remaining > 800L) DragontoonsMeta.enrich(resp, minOf(2_500L, remaining)) else resp
+    }
 
     private suspend fun loadPage(url: String): LoadResponse? {
         // Title page analysed: /show/doraemon
@@ -515,22 +521,32 @@ class DragontoonsProvider : MainAPI() {
         val seasons = (seasonLinks + refs.map { it.first }).distinct().sorted()
         if (seasons.isEmpty()) return emptyList()
 
-        // Season pages are a few hundred KB each: fetch them with a bounded 6-worker pool
-        // so one slow season page doesn't stall a whole chunk.
+        // Season pages are a few hundred KB each: fetch them with an 8-worker pool capped at 6.5 s
+        // so large shows (20+ seasons) never exceed AnymeX's 15 s load timeout; any remaining
+        // seasons fall back to episodeRefs below.
         val pages = java.util.concurrent.ConcurrentHashMap<Int, Document>()
         val nextIdx = java.util.concurrent.atomic.AtomicInteger(0)
-        coroutineScope {
-            val workers = minOf(6, seasons.size)
-            List(workers) {
-                async {
-                    while (true) {
-                        val idx = nextIdx.getAndIncrement()
-                        if (idx >= seasons.size) break
-                        val sn = seasons[idx]
-                        runCatching { page("$base/$sn") }.getOrNull()?.let { pages[sn] = it }
+        withTimeoutOrNull(6_500L) {
+            coroutineScope {
+                val workers = minOf(8, seasons.size)
+                List(workers) {
+                    async {
+                        while (true) {
+                            val idx = nextIdx.getAndIncrement()
+                            if (idx >= seasons.size) break
+                            val sn = seasons[idx]
+                            val d = try {
+                                page("$base/$sn")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                null
+                            }
+                            if (d != null) pages[sn] = d
+                        }
                     }
-                }
-            }.awaitAll()
+                }.awaitAll()
+            }
         }
 
         val list = ArrayList<Episode>()

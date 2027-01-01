@@ -53,10 +53,10 @@ private object DragontoonsMetaImpl {
     private val ANIME = setOf(TvType.Anime, TvType.AnimeMovie, TvType.OVA)
     private val VIDEO = setOf(TvType.Movie, TvType.TvSeries, TvType.AsianDrama, TvType.Cartoon, TvType.Documentary)
 
-    /** Never throws and never takes longer than ~3 s; returns [resp] (enriched in place). */
-    suspend fun enrich(resp: LoadResponse): LoadResponse {
+    /** Never throws and never takes longer than [timeoutMs]; returns [resp] (enriched in place). */
+    suspend fun enrich(resp: LoadResponse, timeoutMs: Long = 2_500L): LoadResponse {
         try {
-            withTimeoutOrNull(3_000L) {
+            withTimeoutOrNull(timeoutMs) {
                 when (resp.type) {
                     in ANIME -> anime(resp)
                     in VIDEO -> video(resp)
@@ -369,9 +369,9 @@ data class DragontoonsSubKey(val imdb: String, val season: Int?, val episode: In
  * failure ends here.
  */
 object DragontoonsMeta {
-    suspend fun enrich(resp: LoadResponse): LoadResponse {
+    suspend fun enrich(resp: LoadResponse, timeoutMs: Long = 2_500L): LoadResponse {
         try {
-            DragontoonsMetaImpl.enrich(resp)
+            DragontoonsMetaImpl.enrich(resp, timeoutMs)
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
             Log.w("DragontoonsMeta", "metadata skipped: $e")
