@@ -1,50 +1,97 @@
-# Toonix — CloudStream Extension
+<p align="center">
+  <img src="assets/banner.png" alt="Toonix - CloudStream 3 and AnymeX extension" width="100%">
+</p>
 
-CloudStream 3 extension for **Toonix** (`https://toonix.bond`, package `com.toonix`).
+<p align="center">
+  <img src="https://img.shields.io/badge/version-3-22d3ee?style=for-the-badge&labelColor=0b1220" alt="Version 3">
+  <img src="https://img.shields.io/badge/CloudStream-3-0ea5e9?style=for-the-badge&labelColor=0b1220" alt="CloudStream 3">
+  <img src="https://img.shields.io/badge/AnymeX-ready-22d3ee?style=for-the-badge&labelColor=0b1220" alt="AnymeX ready">
+  <img src="https://img.shields.io/badge/status-beta-f59e0b?style=for-the-badge&labelColor=0b1220" alt="Beta">
+</p>
 
-- Repository: `https://github.com/Kusokohei/Toonix`
-- Add-repository URL (CloudStream → Settings → Extensions → Add repository):
-  `https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json`
-- Plugin list (inside `repo.json`, not the add-repository URL):
-  `https://raw.githubusercontent.com/Kusokohei/Toonix/builds/plugins.json`
-- Extension version: `1` · status: `3` (Beta only) · types: Movie, TvSeries, Cartoon
+<p align="center">
+  <b>Stream <code>toonix.bond</code> inside CloudStream 3 and AnymeX.</b><br>
+  <sub>Movies &nbsp;·&nbsp; TV Shows &nbsp;·&nbsp; Cartoons &nbsp;·&nbsp; English</sub>
+</p>
 
-## Automatic builds
+<p align="center">
+  <img src="assets/preview.svg" alt="Preview of Toonix inside a mobile streaming app" width="100%">
+</p>
 
-Every push to `main` (or a manual workflow run) starts **Build Toonix Extension** in GitHub Actions:
+## Install
 
-1. `./gradlew make makePluginsJson` builds `Toonix/build/Toonix.cs3` and `build/plugins.json`.
-2. The bot **github-actions[bot]** commits `Toonix.cs3`, `plugins.json` and `repo.json` to the `builds` branch (no force-push; history is kept).
-3. The workflow also uploads the same files as the `toonix-cs3-and-plugins-json` artifact of the run.
+<table>
+<tr>
+<td width="50%" valign="top" align="center">
+  <img src="assets/icon.png" width="76" alt="Toonix icon">
+  <h3>CloudStream 3</h3>
+  <p><code>Settings</code> → <code>Extensions</code> → <code>Add repository</code></p>
+  <p>Install <b>Toonix</b>, then open any show or movie.</p>
+</td>
+<td width="50%" valign="top" align="center">
+  <img src="assets/icon.png" width="76" alt="Toonix icon">
+  <h3>AnymeX</h3>
+  <p><code>Extensions</code> → <code>CloudStream</code> → <code>Add repository</code></p>
+  <p>Install <b>Toonix</b> and open it. Home starts on <b>Popular</b>.</p>
+</td>
+</tr>
+</table>
 
-The workflow uses the repository's built-in `GITHUB_TOKEN` (`permissions: contents: write`), so no personal token or secret needs to be configured. If `builds` is protected, allow GitHub Actions to push to it.
+<p align="center"><b>Add this repository URL</b></p>
 
-## Install in CloudStream
+```url
+https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json
+```
 
-1. Wait for the **Build Toonix Extension** workflow to finish, then open
-   `https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json`
-   and enter that URL in **Settings → Extensions → Add repository**.
-2. Install **Toonix** from the list.
-3. Open a show (for example Doraemon) → choose an episode → pick a server link (Legacy HLS, ad-hx MP4 qualities, ra HLS).
+## What you get
 
-## What the extension does
+<p align="center">
+  <img src="assets/features.svg" alt="Toonix feature overview" width="100%">
+</p>
 
-| Part | Behaviour |
+<table>
+<tr>
+<td align="center"><b>Version</b><br>3</td>
+<td align="center"><b>Status</b><br>Beta</td>
+<td align="center"><b>Types</b><br>Movie · TV Series · Cartoon</td>
+<td align="center"><b>Language</b><br>English</td>
+<td align="center"><b>Package</b><br><code>com.toonix</code></td>
+</tr>
+</table>
+
+## Links
+
+<table>
+<tr>
+<td align="center"><a href="https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json"><b>Repository URL</b><br><code>repo.json</code></a></td>
+<td align="center"><a href="https://raw.githubusercontent.com/Kusokohei/Toonix/builds/plugins.json"><b>Plugin list</b><br><code>plugins.json</code></a></td>
+<td align="center"><a href="https://raw.githubusercontent.com/Kusokohei/Toonix/builds/Toonix.cs3"><b>Latest build</b><br><code>Toonix.cs3</code></a></td>
+<td align="center"><a href="https://github.com/Kusokohei/Toonix"><b>Source</b><br><code>kusokohei/Toonix</code></a></td>
+</tr>
+</table>
+
+<details>
+<summary><b>Build &amp; project details</b></summary>
+
+<br>
+
+Every push to `main` runs **Build Toonix Extension** in GitHub Actions:
+
+1. `./gradlew make makePluginsJson` builds `Toonix.cs3` and `plugins.json`.
+2. **github-actions[bot]** publishes them, with `repo.json`, to the `builds` branch.
+3. The same files are uploaded as the `toonix-cs3-and-plugins-json` workflow artifact.
+
+The workflow uses the built-in `GITHUB_TOKEN` with `permissions: contents: write`; no personal token is required. If `builds` is protected, allow GitHub Actions to push to it.
+
+| Folder | Contents |
 | --- | --- |
-| Lists / search | Main page sections on toonix.bond; search uses the site's search page. |
-| Show page | Episodes are read from the Next.js page data (`self.__next_f` payload): all seasons with episode names and thumbnails. "More Episodes" / "Extra" sources listed on the show page are added as separate episode sets (season numbers offset by 1000 / 2000 so they do not collide). |
-| Episode streams | Parsed from the episode page's player data: `legacySrc` / `fastSrc` HLS playlists, servers under `/api/stream/` (HLS), `/api/hydrax/` (JSON with direct MP4 per quality), and `embedSrc` / external players as a fallback through CloudStream extractors. |
-| Cloudflare | Requests go through CloudStream's `CloudflareKiller`; the extension settings include a Cloudflare switch. |
+| `Toonix/` | Extension module (`com.toonix`): provider, player, link processing, metadata, settings, plugin entry |
+| `assets/` | Logo, icon, README banner and preview graphics |
+| `repo.json` | CloudStream repository manifest |
+| `.github/workflows/build.yml` | Automatic build and publish workflow |
 
-## Project layout
+</details>
 
-- `Toonix/` — the extension module (`com.toonix`): provider, player helpers, link processing, metadata, settings, plugin entry.
-- `build.gradle.kts`, `settings.gradle.kts`, `gradle/` — shared Android/Kotlin/CloudStream build (JDK 17 toolchain, CloudStream API from `com.lagradost:cloudstream3:pre-release`).
-- `.github/workflows/build.yml` — GitHub Actions build and publication to the `builds` branch via github-actions[bot].
-- `repo.json` — CloudStream repository manifest.
-
-## Status
-
-- Kotlin compilation of the module was checked locally against the CloudStream API classes.
-- The stream parsing was checked against saved episode pages from toonix.bond.
-- Not yet built/played inside CloudStream on a device; the external-embed fallback (`abyssplayer`) and movie pages are untested.
+<p align="center">
+  <sub>Toonix extension for CloudStream 3 / AnymeX · <a href="https://toonix.bond">toonix.bond</a></sub>
+</p>

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Toonix features">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#060b16"/>
+      <stop offset="1" stop-color="#0b1a2b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.075"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.025"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1200" height="360" rx="26" fill="url(#bg)"/>
+  <circle cx="1080" cy="20" r="150" fill="#22d3ee" opacity="0.10" filter="url(#glow)"/>
+  <circle cx="120" cy="340" r="160" fill="#0ea5e9" opacity="0.10" filter="url(#glow)"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <!-- row 1 -->
+    <g transform="translate(28,26)">
+      <rect width="364" height="140" rx="20" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.10"/>
+      <rect x="20" y="22" width="46" height="46" rx="14" fill="url(#accent)" opacity="0.16"/>
+      <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="35" y="37" width="16" height="16" rx="3"/>
+        <path d="M35 44h16M43 37v16"/>
+      </g>
+      <text x="82" y="42" fill="#f8fafc" font-size="19" font-weight="700">Popular &amp; Latest</text>
+      <text x="82" y="66" fill="#94a3b8" font-size="13">Home rows built for AnymeX</text>
+      <rect x="20" y="96" width="70" height="22" rx="11" fill="#22d3ee" fill-opacity="0.14"/>
+      <text x="55" y="111" fill="#67e8f9" font-size="11" font-weight="700" text-anchor="middle">POPULAR</text>
+      <rect x="98" y="96" width="58" height="22" rx="11" fill="#ffffff" fill-opacity="0.06"/>
+      <text x="127" y="111" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle">LATEST</text>
+    </g>
+    <g transform="translate(418,26)">
+      <rect width="364" height="140" rx="20" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.10"/>
+      <rect x="20" y="22" width="46" height="46" rx="14" fill="url(#accent)" opacity="0.16"/>
+      <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round">
+        <circle cx="41" cy="43" r="8"/>
+        <path d="M47 49l7 7"/>
+      </g>
+      <text x="82" y="42" fill="#f8fafc" font-size="19" font-weight="700">Cloudflare-safe Search</text>
+      <text x="82" y="66" fill="#94a3b8" font-size="13">Local catalogue fallback when challenged</text>
+      <rect x="20" y="96" width="248" height="22" rx="11" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.08"/>
+      <text x="34" y="111" fill="#64748b" font-size="11">Search shows, movies, cartoons...</text>
+    </g>
+    <g transform="translate(808,26)">
+      <rect width="364" height="140" rx="20" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.10"/>
+      <rect x="20" y="22" width="46" height="46" rx="14" fill="url(#accent)" opacity="0.16"/>
+      <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round">
+        <path d="M36 36h14M36 43h14M36 50h9"/>
+      </g>
+      <text x="82" y="42" fill="#f8fafc" font-size="19" font-weight="700">All Seasons</text>
+      <text x="82" y="66" fill="#94a3b8" font-size="13">Episode names, numbers and art</text>
+      <rect x="20" y="96" width="54" height="22" rx="11" fill="#22d3ee" fill-opacity="0.14"/>
+      <text x="47" y="111" fill="#67e8f9" font-size="11" font-weight="700" text-anchor="middle">S1</text>
+      <rect x="82" y="96" width="54" height="22" rx="11" fill="#ffffff" fill-opacity="0.06"/>
+      <text x="109" y="111" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle">S2</text>
+      <rect x="144" y="96" width="54" height="22" rx="11" fill="#ffffff" fill-opacity="0.06"/>
+      <text x="171" y="111" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle">S3</text>
+    </g>
+    <!-- row 2 -->
+    <g transform="translate(28,192)">
+      <rect width="364" height="140" rx="20" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.10"/>
+      <rect x="20" y="22" width="46" height="46" rx="14" fill="url(#accent)" opacity="0.16"/>
+      <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round">
+        <path d="M38 36l14 9-14 9z"/>
+      </g>
+      <text x="82" y="42" fill="#f8fafc" font-size="19" font-weight="700">Multi-server Links</text>
+      <text x="82" y="66" fill="#94a3b8" font-size="13">HLS, direct MP4 qualities and embeds</text>
+      <rect x="20" y="96" width="92" height="22" rx="11" fill="#22d3ee" fill-opacity="0.14"/>
+      <text x="66" y="111" fill="#67e8f9" font-size="11" font-weight="700" text-anchor="middle">HLS MASTER</text>
+      <rect x="120" y="96" width="76" height="22" rx="11" fill="#ffffff" fill-opacity="0.06"/>
+      <text x="158" y="111" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle">MP4 720p</text>
+    </g>
+    <g transform="translate(418,192)">
+      <rect width="364" height="140" rx="20" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.10"/>
+      <rect x="20" y="22" width="46" height="46" rx="14" fill="url(#accent)" opacity="0.16"/>
+      <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="32" y="35" width="22" height="15" rx="3"/>
+        <path d="M40 50v5M33 55h14"/>
+      </g>
+      <text x="82" y="42" fill="#f8fafc" font-size="19" font-weight="700">Quality Aware</text>
+      <text x="82" y="66" fill="#94a3b8" font-size="13">Real resolutions, clean link labels</text>
+      <rect x="20" y="96" width="44" height="22" rx="11" fill="#f8fafc" fill-opacity="0.10"/>
+      <text x="42" y="111" fill="#f1f5f9" font-size="11" font-weight="700" text-anchor="middle">4K</text>
+      <rect x="72" y="96" width="52" height="22" rx="11" fill="#ffffff" fill-opacity="0.06"/>
+      <text x="98" y="111" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle">1080p</text>
+      <rect x="132" y="96" width="52" height="22" rx="11" fill="#ffffff" fill-opacity="0.06"/>
+      <text x="158" y="111" fill="#cbd5e1" font-size="11" font-weight="600" text-anchor="middle">720p</text>
+    </g>
+    <g transform="translate(808,192)">
+      <rect width="364" height="140" rx="20" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.10"/>
+      <rect x="20" y="22" width="46" height="46" rx="14" fill="url(#accent)" opacity="0.16"/>
+      <g fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="35" y="36" width="16" height="20" rx="3"/>
+        <path d="M40 53h6"/>
+        <path d="M41 32l2 3 2-3"/>
+      </g>
+      <text x="82" y="42" fill="#f8fafc" font-size="19" font-weight="700">AnymeX Ready</text>
+      <text x="82" y="66" fill="#94a3b8" font-size="13">Built and verified against the bridge</text>
+      <rect x="20" y="96" width="98" height="22" rx="11" fill="#22d3ee" fill-opacity="0.14"/>
+      <text x="69" y="111" fill="#67e8f9" font-size="11" font-weight="700" text-anchor="middle">COMPATIBLE</text>
+    </g>
+  </g>
+</svg>

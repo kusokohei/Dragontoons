@@ -1,5 +1,5 @@
 // Use an integer for CloudStream plugin version numbers.
-version = 2
+version = 3
 
 cloudstream {
     language = "en"
@@ -17,5 +17,5 @@ cloudstream {
 
     tvTypes = listOf("Movie", "TvSeries", "Cartoon")
 
-    iconUrl = "https://www.google.com/s2/favicons?domain=toonix.bond&sz=%size%"
+    iconUrl = "https://raw.githubusercontent.com/Kusokohei/Toonix/main/assets/icon.png"
 }

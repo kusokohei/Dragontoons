@@ -70,6 +70,8 @@ class ToonixProvider : MainAPI() {
     // ---------------------------------------------------------------- lists
 
     override val mainPage = mainPageOf(
+        // AnymeX opens the home tab through getPopular(); keep a matching "Popular" entry first.
+        "$mainUrl/" to "Popular",
         "$mainUrl/" to "Latest",
         "$mainUrl/movies" to "Movies",
         "$mainUrl/tv-shows" to "TV Shows",
