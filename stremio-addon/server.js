@@ -12,6 +12,7 @@ function publicBaseUrl(req) {
   if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
   // Common PaaS environments expose the public HTTPS URL; use it unless PUBLIC_URL overrides it.
   const platformUrl = process.env.RENDER_EXTERNAL_URL
+    || (process.env.SPACE_HOST ? 'https://' + process.env.SPACE_HOST : '')
     || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')
     || (process.env.FLY_APP_NAME ? 'https://' + process.env.FLY_APP_NAME + '.fly.dev' : '');
   if (platformUrl) return platformUrl.replace(/\/+$/, '');
