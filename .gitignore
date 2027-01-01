@@ -19,6 +19,11 @@ local.properties
 *.jks
 *.keystore
 
+# Stremio add-on (Node.js)
+stremio-addon/node_modules/
+stremio-addon/.env
+stremio-addon/.cache/
+
 # IDE files
 .idea/
 *.iml

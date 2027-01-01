@@ -1,0 +1,16 @@
+# Render Blueprint — deploy the add-on with a URL like https://dragontoons.onrender.com/manifest.json
+# 1. Push this repository to GitHub.
+# 2. On https://dashboard.render.com choose "New +" -> "Blueprint" and pick the repository.
+# 3. Change "name" below if you want a different subdomain (it becomes <name>.onrender.com).
+services:
+  - type: web
+    name: dragontoons
+    runtime: docker
+    dockerfilePath: ./stremio-addon/Dockerfile
+    dockerContext: ./stremio-addon
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production

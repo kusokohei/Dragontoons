@@ -116,38 +116,36 @@ class DragontoonsProvider : MainAPI() {
     // ---------------------------------------------------------------- lists
 
     override val mainPage = mainPageOf(
-        // AnymeX opens the home tab through getPopular(); keep a matching "Popular" entry first.
-        "$mainUrl/" to "Popular",
-        "$mainUrl/" to "Latest",
-        "$mainUrl/movies" to "Movies",
-        "$mainUrl/tv-shows" to "TV Shows",
-        "$mainUrl/collections" to "Collections",
-        "$mainUrl/watchlist" to "Watchlist",
-        "$mainUrl/community" to "Community",
-        "$mainUrl/leaderboard" to "Leaderboard",
-        "$mainUrl/profile" to "Profile"
+        // Home rows: popular titles first (AnymeX opens the home tab through the first row),
+        // then the two public catalogues. Every row is paged for endless scrolling.
+        "$mainUrl/" to "Popular Shows",
+        "$mainUrl/tv-shows" to "Cartoons",
+        "$mainUrl/movies" to "Cartoon Movies"
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        if (page > 1) return newHomePageResponse(request.name, emptyList(), hasNext = false)
+        val p = page.coerceAtLeast(1)
+        val base = request.data.ifBlank { "$mainUrl/" }
+        val path = base.lowercase()
+        val root = path.trimEnd('/') == mainUrl.trimEnd('/')
+        var hasNext = false
         val items = try {
-            val base = request.data.ifBlank { "$mainUrl/" }
-            val path = base.lowercase()
-            val root = path.trimEnd('/') == mainUrl.trimEnd('/')
-            val direct = cardsOf(base)
-            when {
-                // The site never fails the Popular tab with "No results found": if the front
-                // page is blocked (AnymeX cannot solve Cloudflare), list the public catalogue.
-                root -> direct.ifEmpty { catalogItems().take(HOME_LIMIT) }
-                path.contains("/movies") -> direct.ifEmpty { catalog().second.take(HOME_LIMIT) }
-                path.contains("/tv-shows") || path.contains("/search") -> direct.ifEmpty { catalog().first.take(HOME_LIMIT) }
-                else -> direct.ifEmpty { catalogItems().take(HOME_LIMIT) }
+            // The site sends a whole catalogue on one page, so the pages are cut here and
+            // kept in catalogCache between calls.
+            val all = when {
+                root -> cardsOf(base).ifEmpty { catalogItems() }
+                path.contains("/movies") -> catalog().second.ifEmpty { cardsOf(base) }
+                else -> catalog().first.ifEmpty { cardsOf(base) }
             }
+            val from = (p - 1) * PAGE_SIZE
+            val chunk = all.drop(from).take(PAGE_SIZE)
+            hasNext = from + chunk.size < all.size
+            chunk
         } catch (e: Throwable) {
             log("home '${request.name}' failed: ${e.message ?: e.javaClass.simpleName}")
             emptyList()
         }
-        return newHomePageResponse(request.name, items, hasNext = false)
+        return newHomePageResponse(request.name, items, hasNext = hasNext)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
@@ -230,12 +228,12 @@ class DragontoonsProvider : MainAPI() {
     @Volatile
     private var catalogCache: Pair<Long, Pair<List<SearchResponse>, List<SearchResponse>>>? = null
 
-    /** The public catalogue: /search (all shows) and /movies (all movies), fetched once and kept for a while (both pages are a few MB). */
+    /** The public catalogue: /tv-shows (all cartoon series) and /movies (all cartoon movies), fetched once and kept for a while (both pages are a few MB). */
     private suspend fun catalog(): Pair<List<SearchResponse>, List<SearchResponse>> {
         val now = System.currentTimeMillis()
         catalogCache?.takeIf { now - it.first < 15 * 60 * 1000L }?.let { return it.second }
         val fresh = coroutineScope {
-            val shows = async { cardsOf("$mainUrl/search") }
+            val shows = async { cardsOf("$mainUrl/tv-shows") }
             val movies = async { cardsOf("$mainUrl/movies") }
             shows.await() to movies.await()
         }
@@ -832,6 +830,7 @@ class DragontoonsProvider : MainAPI() {
         private const val CARDS = "a.group.block"
         private const val SEARCH_CARDS = "a.group.block"
         private const val HOME_LIMIT = 300
+        private const val PAGE_SIZE = 40
         private val CHALLENGE_MARKERS = Regex("(?i)(just a moment|cf-challenge|challenge-platform|cf_chl_|enable javascript and cookies)")
         private val POSTER_ATTRS = listOf("src", "data-src", "data-lazy-src", "data-original", "data-lazy", "data-img", "data-image", "data-srcset", "srcset")
         private val LINK_ATTRS = listOf("data-embed", "data-link", "data-video", "data-url", "data-iframe", "data-player", "data-src", "data-href", "data-file", "data-lazy-src", "data-load", "data-frame", "data-embed-url", "data-video-url", "data-source", "data-hash")

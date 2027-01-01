@@ -9,7 +9,7 @@
 <p><sub>An extension for the CloudStream 3 extension API, published automatically from this repository.</sub></p>
 
 <a href="#compatibility"><img src="https://img.shields.io/badge/Compatibility-CloudStream%203%20%E2%80%A2%20AnymeX-22d3ee?style=for-the-badge" alt="Compatible with CloudStream 3 and AnymeX"></a>
-<a href="https://raw.githubusercontent.com/Kusokohei/Dragontoons/builds/plugins.json"><img src="https://img.shields.io/badge/Extension-7-0ea5e9?style=for-the-badge" alt="Extension version 7"></a>
+<a href="https://raw.githubusercontent.com/Kusokohei/Dragontoons/builds/plugins.json"><img src="https://img.shields.io/badge/Extension-8-0ea5e9?style=for-the-badge" alt="Extension version 8"></a>
 <a href="#status"><img src="https://img.shields.io/badge/Status-Beta-f59e0b?style=for-the-badge" alt="Beta status"></a>
 
 <br><br>
@@ -25,7 +25,7 @@
 > [!IMPORTANT]
 > **Dragontoons is a CloudStream 3 extension.** It installs from a CloudStream repository and runs in **CloudStream 3**, **AnymeX** (through its CloudStream extension support) and compatible CloudStream 3 forks.
 
-Dragontoons brings the Dragontoons cartoon catalogue into your streaming app: home rows for **Popular, Latest, Collections, Watchlist, Community, Leaderboard and Profile**, full cartoon details, seasons and episodes, multi-server playback links and subtitles.
+Dragontoons brings the Dragontoons cartoon catalogue into your streaming app: home rows for **Popular Shows, Cartoons and Cartoon Movies**, full cartoon details, seasons and episodes, multi-server playback links and subtitles.
 
 > [!NOTE]
 > Dragontoons is a client-side extension — **not a media host, scraper service or streaming service**. Media is provided by the Dragontoons source site; this repository only contains extension code and build configuration.
@@ -36,7 +36,7 @@ Dragontoons brings the Dragontoons cartoon catalogue into your streaming app: ho
 
 | | |
 | --- | --- |
-| **Extension version** | 7 |
+| **Extension version** | 8 |
 | **Status** | Beta (status 3) |
 | **Package** | `com.dragontoons` |
 | **Module** | `Dragontoons/` |
@@ -97,7 +97,7 @@ https://raw.githubusercontent.com/Kusokohei/Dragontoons/main/repo.json
 
 1. Open **Extensions → CloudStream → Add repository**.
 2. Paste the URL above and save.
-3. Install **Dragontoons**, then open it. Home starts on **Popular**.
+3. Install **Dragontoons**, then open it. Home shows **Popular Shows**, **Cartoons** and **Cartoon Movies**, each with endless scrolling.
 
 > [!WARNING]
 > Use the **raw `repo.json` URL from the `main` branch**. Do not use a GitHub page, a `.cs3` link or a fork URL.
@@ -114,7 +114,7 @@ Open any cartoon from a home row or search, pick an episode, then choose a serve
 
 | | |
 | --- | --- |
-| **🏠 Full home rows** | Popular, Latest, Collections, Watchlist, Community, Leaderboard and Profile rows from the source site. |
+| **🏠 Home rows** | Popular Shows, Cartoons and Cartoon Movies, with paged endless scrolling through both catalogues. |
 | **🔎 Search with fallback** | Searches the site directly; when a Cloudflare challenge blocks search, it filters the public catalogue pages locally instead of returning empty results. |
 | **🛡️ Cloudflare handling** | Solves site challenges through CloudflareKiller when available, retries with plain requests on hosts with a reduced runtime, and detects challenge pages explicitly. |
 | **🎬 Rich title details** | Poster, plot, tags, year and recommendations from the title page, plus optional metadata enrichment. |
@@ -175,7 +175,7 @@ Dragontoons resolves playable links in this order:
 
 | Problem | Try this |
 | --- | --- |
-| **Popular or home rows are empty** | Update to the latest extension version and reopen the tab. On AnymeX the extension falls back to the public catalogue when the front page is challenged. Turn on the debug log and tap **Test the site connection** to see the HTTP result. |
+| **Home rows are empty** | Update to the latest extension version and reopen the tab. On AnymeX the extension falls back to the public catalogue when the front page is challenged. Turn on the debug log and tap **Test the site connection** to see the HTTP result. |
 | **Search returns no results** | Search falls back to filtered catalogue pages when the site shows a challenge. Check the debug log for challenge or request errors and try again after a moment. |
 | **No playable links** | Try another server, quality or episode. Enable the debug log and check whether the site returned player data or the request was blocked. |
 | **Subtitles missing** | The title may not have a confirmed IMDb/AniList match, or the page had no subtitle track. Check the debug log and try another source. |
@@ -198,7 +198,7 @@ For deeper diagnostics, enable **Keep a debug log**, reproduce the problem, then
 
 ## Development and releases
 
-- **Extension version:** `7` - integer version used by CloudStream for updates.
+- **Extension version:** `8` - integer version used by CloudStream for updates.
 - **Package:** `com.dragontoons` — plugin class `com.dragontoons.DragontoonsPlugin`.
 - **Module:** `Dragontoons/`.
 
@@ -213,10 +213,25 @@ The workflow uses the built-in `GITHUB_TOKEN` with `permissions: contents: write
 | Path | Contents |
 | --- | --- |
 | `Dragontoons/` | Extension module: provider, metadata enrichment, link/player resolution, settings and plugin entry |
+| `stremio-addon/` | Standalone Node.js Stremio add-on (catalogues, metadata, streams) |
 | `assets/` | Icon, banner, logo and README preview graphics |
 | `repo.json` | CloudStream repository manifest (points to the published plugin list) |
 | `.github/workflows/build.yml` | Build and publish workflow |
 | `build.gradle.kts`, `settings.gradle.kts` | Gradle root build for the module |
+
+---
+
+## Stremio add-on
+
+The repository also contains a standalone Stremio add-on in [`stremio-addon/`](stremio-addon/), separate from the CloudStream extension. It needs **Node.js 20+**:
+
+```bash
+cd stremio-addon
+npm install
+npm start
+```
+
+Then open `http://127.0.0.1:7000/` and click **Install in Stremio**, or paste `http://127.0.0.1:7000/manifest.json` into Stremio. It provides Trending, Cartoons, Anime, Cartoon Movies, Anime Movies and Search catalogues, full metadata and episode lists (including extra "More Episodes" sources), and HLS/MP4 streams resolved at play time. See [`stremio-addon/README.md`](stremio-addon/README.md) for configuration, deployment and the Cloudflare note.
 
 ---
 
