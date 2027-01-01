@@ -90,9 +90,52 @@ class ToonixProvider : MainAPI() {
 
 
     override suspend fun search(query: String): List<SearchResponse> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+
         // Captured: GET https://toonix.bond/search?q=doraemon  (searched for "doraemon")
-        val doc = app.get("$mainUrl/search?q=${query.enc()}", headers = defaultHeaders, cookies = jar, interceptor = httpInterceptor).page()
-        return doc.select(SEARCH_CARDS).mapNotNull { it.toSearchResult() }.distinctBy { it.url }
+        // toonix.bond puts a Cloudflare challenge in front of /search when "q" is set. CloudStream
+        // can solve it, but AnymeX's runtime only replays cookies, so fall back to its public
+        // /search (all shows) and /movies (all movies) pages and filter them locally.
+        val direct = runCatching {
+            val res = app.get("$mainUrl/search?q=${q.enc()}", headers = defaultHeaders, cookies = jar, interceptor = httpInterceptor)
+            val html = res.text
+            val challenged = res.code == 403 || res.code == 429 || res.code == 503 ||
+                Regex("(?i)(just a moment|cf-challenge|challenge-platform|cf_chl_|enable javascript and cookies)").containsMatchIn(html)
+            if (challenged) {
+                log("search direct blocked HTTP ${res.code}")
+                null
+            } else {
+                res.page().select(SEARCH_CARDS).mapNotNull { it.toSearchResult() }.distinctBy { it.url }
+            }
+        }.getOrNull()
+        if (!direct.isNullOrEmpty()) return direct
+
+        val fallback = catalogSearch(q)
+        log("search '$q' fallback -> ${fallback.size}")
+        return fallback
+    }
+
+    @Volatile
+    private var catalogCache: Pair<Long, List<SearchResponse>>? = null
+
+    /** The full catalogue, fetched once and kept for a while (both pages are a few MB). */
+    private suspend fun catalogSearch(query: String): List<SearchResponse> {
+        val now = System.currentTimeMillis()
+        val cached = catalogCache?.takeIf { now - it.first < 15 * 60 * 1000L }?.second
+        val items = cached ?: coroutineScope {
+            val shows = async { runCatching { page("$mainUrl/search").select(SEARCH_CARDS).mapNotNull { it.toSearchResult() } }.getOrNull().orEmpty() }
+            val movies = async { runCatching { page("$mainUrl/movies").select(SEARCH_CARDS).mapNotNull { it.toSearchResult() } }.getOrNull().orEmpty() }
+            val all = (shows.await() + movies.await()).distinctBy { it.url }
+            if (all.isNotEmpty()) catalogCache = now to all
+            all
+        }
+        val tokens = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return emptyList()
+        return items.filter { item ->
+            val text = (item.name + " " + item.url.substringAfterLast('/').replace('-', ' ')).lowercase()
+            tokens.all { text.contains(it) }
+        }.take(80)
     }
 
     // Cards: "a.group.block" ×40, e.g. Namaste! Nobita Studies Abroad | Doraemon | Shin Chan
