@@ -48,7 +48,7 @@ subprojects {
     }
 
     android {
-        namespace = "com.toonix"
+        namespace = "com.dragontoons"
 
         defaultConfig {
             minSdk = 21

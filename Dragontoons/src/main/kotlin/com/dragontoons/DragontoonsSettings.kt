@@ -1,4 +1,4 @@
-package com.toonix
+package com.dragontoons
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -23,10 +23,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings of the Toonix extension: the Cloudflare bypass, a connection test and a debug log.
- * Open it from Extensions -> Toonix -> the gear icon.
+ * Settings of the Dragontoons extension: the Cloudflare bypass, a connection test and a debug log.
+ * Open it from Extensions -> Dragontoons -> the gear icon.
  */
-object ToonixSettings {
+object DragontoonsSettings {
     private const val SITE = "https://toonix.bond"
     private const val MAX_LINES = 400
     private var prefs: SharedPreferences? = null
@@ -35,7 +35,7 @@ object ToonixSettings {
 
     fun init(context: Context) {
         if (prefs == null) {
-            prefs = context.applicationContext.getSharedPreferences("toonix_settings", Context.MODE_PRIVATE)
+            prefs = context.applicationContext.getSharedPreferences("dragontoons_settings", Context.MODE_PRIVATE)
         }
     }
 
@@ -94,7 +94,7 @@ object ToonixSettings {
         }
 
         root.addView(TextView(act).apply {
-            text = "Toonix settings"
+            text = "Dragontoons settings"
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
         })

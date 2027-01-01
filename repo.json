@@ -1,6 +1,6 @@
 {
-  "name": "Toonix",
-  "description": "Toonix CloudStream extension repository",
+  "name": "Dragontoons",
+  "description": "Dragontoons CloudStream extension repository",
   "manifestVersion": 1,
   "pluginLists": [
     "https://raw.githubusercontent.com/Kusokohei/Toonix/builds/plugins.json"

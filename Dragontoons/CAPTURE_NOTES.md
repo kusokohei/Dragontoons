@@ -1,4 +1,4 @@
-# Toonix — capture analysis
+# Dragontoons — capture analysis
 
 Site: https://toonix.bond
 Requests captured: 599  ·  pages analysed: 5  ·  language: en
@@ -28,4 +28,4 @@ Types: Movie, TvSeries, Cartoon
 - The files are behind pages on c.max26.plus, ajiotrk.vibconnect.in; the module opens them too.
 
 ## Using the module
-Copy the `Toonix` folder into your extensions repo (next to the other providers) and build with `./gradlew Toonix:make`.
+Copy the `Dragontoons` folder into your extensions repo (next to the other providers) and build with `./gradlew Dragontoons:make`.

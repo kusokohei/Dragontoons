@@ -1,9 +1,9 @@
 // Use an integer for CloudStream plugin version numbers.
-version = 5
+version = 6
 
 cloudstream {
     language = "en"
-    description = "Toonix (toonix.bond) CloudStream extension"
+    description = "Dragontoons (toonix.bond) CloudStream extension"
     authors = listOf("Kusokohei")
 
     /**

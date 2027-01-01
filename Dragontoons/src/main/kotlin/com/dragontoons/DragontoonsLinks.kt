@@ -1,4 +1,4 @@
-package com.toonix
+package com.dragontoons
 
 import android.util.Log
 import com.lagradost.cloudstream3.SubtitleFile
@@ -28,11 +28,11 @@ import java.util.concurrent.atomic.AtomicInteger
  *    labelled with the variant's real resolution (no more "4K" on a 400p stream). When the master
  *    keeps its audio in separate renditions it is left as-is and only relabelled, so audio is never lost.
  *  - The same URL is never offered twice.
- *  - English subtitles from OpenSubtitles are added when [ToonixMeta] matched the title to IMDb.
+ *  - English subtitles from OpenSubtitles are added when [DragontoonsMeta] matched the title to IMDb.
  *  - If the provider throws after some links were found, those links still count as success.
  */
-object ToonixLinks {
-    private const val TAG = "ToonixLinks"
+object DragontoonsLinks {
+    private const val TAG = "DragontoonsLinks"
     private const val PROBE_TIMEOUT_MS = 6_000L
     private const val MAX_PLAYLIST_BYTES = 1_000_000L
 
@@ -58,8 +58,8 @@ object ToonixLinks {
             }
         }
 
-        ToonixMeta.subtitleKey(data)?.let { key ->
-            jobs += launch { ToonixMeta.loadSubtitles(key, subtitleCallback) }
+        DragontoonsMeta.subtitleKey(data)?.let { key ->
+            jobs += launch { DragontoonsMeta.loadSubtitles(key, subtitleCallback) }
         }
 
         val wrapped: (ExtractorLink) -> Unit = { link ->

@@ -1,4 +1,4 @@
-package com.toonix
+package com.dragontoons
 
 import android.util.Base64
 import com.lagradost.cloudstream3.SubtitleFile
@@ -19,7 +19,7 @@ import java.net.URLDecoder
  * known hosts go to CloudStream's own extractors, any other page is searched for its streams,
  * subtitles and inner players.
  */
-object ToonixPlayer {
+object DragontoonsPlayer {
     private const val SEND_ORIGIN = false
 
     private val MEDIA = Regex("(?i)\\.(m3u8|mpd|mp4|mkv|webm)(?![a-z0-9])")

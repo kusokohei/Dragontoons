@@ -1,4 +1,4 @@
-package com.toonix
+package com.dragontoons
 
 import android.util.Log
 import com.lagradost.cloudstream3.ActorData
@@ -39,15 +39,15 @@ import java.util.concurrent.ConcurrentHashMap
  * overwritten, and a title is only linked on an exact name match (plus year when known), so a
  * wrong match is far less likely than no match.
  *
- * The ids turn on CloudStream's tracking/sync (AniList, MAL, Simkl) and let [ToonixLinks] add
+ * The ids turn on CloudStream's tracking/sync (AniList, MAL, Simkl) and let [DragontoonsLinks] add
  * English subtitles from OpenSubtitles.
  */
-private object ToonixMetaImpl {
-    private const val TAG = "ToonixMeta"
+private object DragontoonsMetaImpl {
+    private const val TAG = "DragontoonsMeta"
     private const val CINEMETA = "https://v3-cinemeta.strem.io"
     private const val OPENSUBS = "https://opensubtitles-v3.strem.io"
 
-    private val subKeys = ConcurrentHashMap<String, ToonixSubKey>()
+    private val subKeys = ConcurrentHashMap<String, DragontoonsSubKey>()
     private val lookupCache = ConcurrentHashMap<String, String>() // key -> id ("" = no match)
 
     private val ANIME = setOf(TvType.Anime, TvType.AnimeMovie, TvType.OVA)
@@ -314,17 +314,17 @@ private object ToonixMetaImpl {
         if (resp.type in ANIME && resp.type != TvType.AnimeMovie) return // anime seasons don't map to IMDb seasons
         if (subKeys.size > 4000) subKeys.clear()
         when (resp) {
-            is MovieLoadResponse -> subKeys[resp.dataUrl] = ToonixSubKey(imdb, null, null)
+            is MovieLoadResponse -> subKeys[resp.dataUrl] = DragontoonsSubKey(imdb, null, null)
             is TvSeriesLoadResponse -> resp.episodes.forEach { ep ->
-                subKeys[ep.data] = ToonixSubKey(imdb, ep.season ?: 1, ep.episode ?: return@forEach)
+                subKeys[ep.data] = DragontoonsSubKey(imdb, ep.season ?: 1, ep.episode ?: return@forEach)
             }
             else -> Unit
         }
     }
 
-    fun subtitleKey(data: String): ToonixSubKey? = subKeys[data]
+    fun subtitleKey(data: String): DragontoonsSubKey? = subKeys[data]
 
-    suspend fun loadSubtitles(key: ToonixSubKey, subtitleCallback: (SubtitleFile) -> Unit) {
+    suspend fun loadSubtitles(key: DragontoonsSubKey, subtitleCallback: (SubtitleFile) -> Unit) {
         try {
             val path = if (key.season == null) "movie/${key.imdb}" else "series/${key.imdb}:${key.season}:${key.episode}"
             val subs = withTimeoutOrNull(6_000L) { getJson("$OPENSUBS/subtitles/$path.json") }
@@ -361,37 +361,37 @@ private object ToonixMetaImpl {
     }
 }
 
-data class ToonixSubKey(val imdb: String, val season: Int?, val episode: Int?)
+data class DragontoonsSubKey(val imdb: String, val season: Int?, val episode: Int?)
 
 /**
- * What the provider calls. Metadata and subtitles are extras: whatever goes wrong in [ToonixMetaImpl]
+ * What the provider calls. Metadata and subtitles are extras: whatever goes wrong in [DragontoonsMetaImpl]
  * (including failing to load at all) the title page and the links must still work, so every
  * failure ends here.
  */
-object ToonixMeta {
+object DragontoonsMeta {
     suspend fun enrich(resp: LoadResponse): LoadResponse {
         try {
-            ToonixMetaImpl.enrich(resp)
+            DragontoonsMetaImpl.enrich(resp)
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
-            Log.w("ToonixMeta", "metadata skipped: $e")
+            Log.w("DragontoonsMeta", "metadata skipped: $e")
         }
         return resp
     }
 
-    fun subtitleKey(data: String): ToonixSubKey? = try {
-        ToonixMetaImpl.subtitleKey(data)
+    fun subtitleKey(data: String): DragontoonsSubKey? = try {
+        DragontoonsMetaImpl.subtitleKey(data)
     } catch (e: Throwable) {
-        Log.w("ToonixMeta", "subtitles skipped: $e")
+        Log.w("DragontoonsMeta", "subtitles skipped: $e")
         null
     }
 
-    suspend fun loadSubtitles(key: ToonixSubKey, subtitleCallback: (SubtitleFile) -> Unit) {
+    suspend fun loadSubtitles(key: DragontoonsSubKey, subtitleCallback: (SubtitleFile) -> Unit) {
         try {
-            ToonixMetaImpl.loadSubtitles(key, subtitleCallback)
+            DragontoonsMetaImpl.loadSubtitles(key, subtitleCallback)
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
-            Log.w("ToonixMeta", "subtitles failed: $e")
+            Log.w("DragontoonsMeta", "subtitles failed: $e")
         }
     }
 }

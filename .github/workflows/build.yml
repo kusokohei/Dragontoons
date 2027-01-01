@@ -1,4 +1,4 @@
-name: Build Toonix Extension
+name: Build Dragontoons Extension
 
 concurrency:
   group: build-${{ github.ref }}
@@ -46,9 +46,9 @@ jobs:
       - name: Upload built plugin artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: toonix-cs3-and-plugins-json
+          name: dragontoons-cs3-and-plugins-json
           path: |
-            Toonix/build/*.cs3
+            Dragontoons/build/*.cs3
             build/plugins.json
             repo.json
           if-no-files-found: warn
@@ -57,12 +57,12 @@ jobs:
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          cp Toonix/build/*.cs3 "$RUNNER_TEMP/out/"
+          cp Dragontoons/build/*.cs3 "$RUNNER_TEMP/out/"
           cp build/plugins.json "$RUNNER_TEMP/out/"
           cat > "$RUNNER_TEMP/out/repo.json" <<EOF
           {
-            "name": "Toonix",
-            "description": "Toonix CloudStream extension repository",
+            "name": "Dragontoons",
+            "description": "Dragontoons CloudStream extension repository",
             "manifestVersion": 1,
             "pluginLists": [
               "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/builds/plugins.json"
