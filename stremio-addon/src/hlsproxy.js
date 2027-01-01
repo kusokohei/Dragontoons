@@ -22,11 +22,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CACHE_DIR = path.resolve(__dirname, '..', '.cache', 'hls');
 const TS_PACKET = 188;
 const TARGET_GOP_SECONDS = 2;
-const PARSE_STEP_BYTES = 256 * 1024;
-const PREFETCH_AHEAD = 2;
+const PARSE_STEP_BYTES = 128 * 1024;
+const PREFETCH_AHEAD = 1;
 const SESSION_IDLE_MS = 45 * 60 * 1000;
-const MAX_SESSIONS = 8;
-const MAX_SESSION_DISK_BYTES = 200 * 1024 * 1024;
+const MAX_SESSIONS = 4;
+const MAX_SESSION_DISK_BYTES = 120 * 1024 * 1024;
 
 let upstreamFetch = null;
 let upstreamStream = null;
@@ -80,12 +80,13 @@ export function createProxyUrl(baseUrl, originalUrl) {
   const base = String(baseUrl || '').replace(/\/+$/, '');
   if (!base) return originalUrl;
   const id = randomBytes(12).toString('hex');
-  sessions.set(id, {
+  const session = {
     id,
     originalUrl,
     createdAt: Date.now(),
     lastAccess: Date.now(),
     variants: [],
+    variantsPromise: null,
     jobs: new Map(),
     disk: new Map(),
     diskBytes: 0,
@@ -93,8 +94,14 @@ export function createProxyUrl(baseUrl, originalUrl) {
     urgent: 0,
     dir: path.join(cacheDir, id),
     dirReady: false,
-  });
+  };
+  sessions.set(id, session);
   evictOldSessions();
+  if (upstreamFetch) {
+    session.variantsPromise = loadVariants(session).catch(() => {
+      session.variantsPromise = null;
+    });
+  }
   return `${base}/hls/${id}/index.m3u8`;
 }
 
@@ -447,9 +454,10 @@ function makeJob(session, variant, segIndex) {
     segIndex,
     url: segment.url,
     duration: segment.duration,
-    buffer: Buffer.alloc(0),
+    chunks: [],
     received: 0,
     total: null,
+    tsParser: createIncrementalTsParser(),
     slices: [],
     patPmt: [],
     complete: false,
@@ -471,11 +479,157 @@ function makeJob(session, variant, segIndex) {
   return job;
 }
 
+function createIncrementalTsParser() {
+  return {
+    pmtPid: null,
+    patPacket: null,
+    pmtPacket: null,
+    videoPid: null,
+    gops: [],
+    pesParts: [],
+    pesPacketStart: 0,
+    packetIndex: 0,
+    carry: Buffer.alloc(0),
+  };
+}
+
+function feedTsParser(state, chunk, includeTail = false) {
+  const input = state.carry.length ? Buffer.concat([state.carry, chunk]) : chunk;
+  const packetCount = Math.floor(input.length / TS_PACKET);
+  const consumed = packetCount * TS_PACKET;
+  state.carry = consumed < input.length ? Buffer.from(input.subarray(consumed)) : Buffer.alloc(0);
+
+  const flushPes = () => {
+    if (!state.pesParts.length) return;
+    const pes = Buffer.concat(state.pesParts);
+    state.pesParts = [];
+    if (pes.length < 10 || pes[0] !== 0 || pes[1] !== 0 || pes[2] !== 1) return;
+    const flags = pes[7];
+    const pts = flags & 0x80 ? readPts(pes, 9) : null;
+    let offset = 9 + pes[8];
+    let keyframe = false;
+    while (offset + 3 < pes.length) {
+      if (pes[offset] === 0 && pes[offset + 1] === 0 && pes[offset + 2] === 1) {
+        const type = pes[offset + 3] & 0x1f;
+        if (type === 5) {
+          keyframe = true;
+          break;
+        }
+        offset += 4;
+        continue;
+      }
+      offset += 1;
+    }
+    if (keyframe) state.gops.push({ packetStart: state.pesPacketStart, pts });
+  };
+
+  for (let i = 0; i < packetCount; i++) {
+    const off = i * TS_PACKET;
+    const absIdx = state.packetIndex++;
+    if (input[off] !== 0x47) continue;
+    const pid = ((input[off + 1] & 0x1f) << 8) | input[off + 2];
+
+    if (state.pmtPid === null && pid === 0) {
+      const afc = (input[off + 3] >> 4) & 3;
+      let start = off + 4;
+      if (afc & 2) start = off + 5 + input[off + 4];
+      if ((afc & 1) && (input[off + 1] & 0x40) && start < off + TS_PACKET) {
+        if (!state.patPacket) state.patPacket = Buffer.from(input.subarray(off, off + TS_PACKET));
+        const p = start + 1 + input[start];
+        if (p + 8 <= off + TS_PACKET) {
+          const sectionLength = ((input[p + 1] & 0x0f) << 8) | input[p + 2];
+          const end = p + 3 + sectionLength - 4;
+          for (let q = p + 8; q + 4 <= end && q + 4 <= off + TS_PACKET; q += 4) {
+            const program = ((input[q] & 0x1f) << 8) | input[q + 1];
+            const pidValue = ((input[q + 2] & 0x1f) << 8) | input[q + 3];
+            if (program !== 0 && pidValue) {
+              state.pmtPid = pidValue;
+              break;
+            }
+          }
+        }
+      }
+    } else if (state.pmtPid !== null && state.videoPid === null && pid === state.pmtPid) {
+      const afc = (input[off + 3] >> 4) & 3;
+      let start = off + 4;
+      if (afc & 2) start = off + 5 + input[off + 4];
+      if ((afc & 1) && (input[off + 1] & 0x40) && start < off + TS_PACKET) {
+        if (!state.pmtPacket) state.pmtPacket = Buffer.from(input.subarray(off, off + TS_PACKET));
+        const p = start + 1 + input[start];
+        if (p + 12 <= off + TS_PACKET) {
+          const sectionLength = ((input[p + 1] & 0x0f) << 8) | input[p + 2];
+          const end = Math.min(p + 3 + sectionLength - 4, off + TS_PACKET);
+          const infoLength = ((input[p + 10] & 0x0f) << 8) | input[p + 11];
+          for (let q = p + 12 + infoLength; q + 5 <= end;) {
+            const streamType = input[q];
+            const esPid = ((input[q + 1] & 0x1f) << 8) | input[q + 2];
+            const esInfoLength = ((input[q + 3] & 0x0f) << 8) | input[q + 4];
+            if ([0x1b, 0x24, 0x02].includes(streamType) && state.videoPid === null) {
+              state.videoPid = esPid;
+            }
+            q += 5 + esInfoLength;
+          }
+        }
+      }
+    }
+
+    if (state.videoPid !== null && pid === state.videoPid) {
+      const pusi = (input[off + 1] & 0x40) !== 0;
+      const afc = (input[off + 3] >> 4) & 3;
+      let start = off + 4;
+      if (afc & 2) start = off + 5 + input[off + 4];
+      if ((afc & 1) && start < off + TS_PACKET) {
+        const payload = Buffer.from(input.subarray(start, off + TS_PACKET));
+        if (pusi) {
+          flushPes();
+          state.pesPacketStart = absIdx;
+        }
+        state.pesParts.push(payload);
+      }
+    }
+  }
+
+  if (includeTail) flushPes();
+  if (!state.gops.length || !state.patPacket || !state.pmtPacket) return null;
+
+  const slices = [];
+  for (let index = 0; index < state.gops.length; index++) {
+    if (index + 1 >= state.gops.length && !includeTail) break;
+    const next = index + 1 < state.gops.length ? state.gops[index + 1].packetStart : state.packetIndex;
+    slices.push({
+      start: state.gops[index].packetStart * TS_PACKET,
+      end: next * TS_PACKET,
+      complete: index + 1 < state.gops.length,
+    });
+  }
+  return {
+    slices,
+    patPmt: [state.patPacket, state.pmtPacket],
+  };
+}
+
+function sliceFromChunks(chunks, start, end) {
+  const out = [];
+  let pos = 0;
+  for (const chunk of chunks) {
+    const chunkEnd = pos + chunk.length;
+    if (chunkEnd > start && pos < end) {
+      const from = Math.max(0, start - pos);
+      const to = Math.min(chunk.length, end - pos);
+      out.push(chunk.subarray(from, to));
+    }
+    pos = chunkEnd;
+    if (pos >= end) break;
+  }
+  return Buffer.concat(out);
+}
+
 async function finalizeJob(session, job) {
   if (job.complete) return;
+  const fullBuffer = Buffer.concat(job.chunks);
   if (!job.slices.length) {
     // Not MPEG-TS (or unparsable): treat the whole file as one slice.
-    job.slices = [{ start: 0, end: job.buffer.length, complete: true }];
+    job.slices = [{ start: 0, end: fullBuffer.length, complete: true }];
     job.patPmt = [];
   }
   job.patPmt = (job.patPmt || []).map((packet) => Buffer.from(packet));
@@ -483,13 +637,14 @@ async function finalizeJob(session, job) {
   await ensureSessionDir(session);
   const hash = createHash('sha1').update(job.url).digest('hex').slice(0, 16);
   const file = path.join(session.dir, hash + '.ts');
-  await fs.writeFile(file, job.buffer);
+  await fs.writeFile(file, fullBuffer);
   await fs.writeFile(file + '.json', JSON.stringify({
     slices: job.slices.map((slice) => ({ start: slice.start, end: slice.end })),
     patPmt: job.patPmt.map((packet) => packet.toString('base64')),
   }));
   job.file = file;
-  job.buffer = null;
+  job.chunks = null;
+  job.tsParser = null;
   job.patPmtBase64 = job.patPmt.map((packet) => packet.toString('base64'));
   job.patPmt = null;
   const bytes = job.slices[job.slices.length - 1].end;
@@ -499,24 +654,32 @@ async function finalizeJob(session, job) {
   notifyJob(job);
 }
 
-function appendPending(job, pending) {
-  if (!pending.length) return;
+function appendPending(job, pending, includeTail = false) {
+  if (!pending.length) {
+    if (includeTail && job.tsParser) {
+      const parsed = feedTsParser(job.tsParser, Buffer.alloc(0), true);
+      if (parsed) {
+        job.slices = parsed.slices;
+        job.patPmt = parsed.patPmt;
+      }
+      notifyJob(job);
+    }
+    return;
+  }
   const merged = Buffer.concat(pending);
-  const combined = job.buffer.length
-    ? Buffer.concat([job.buffer, merged], job.buffer.length + merged.length)
-    : merged;
+  job.chunks.push(merged);
   job.received += merged.length;
-  job.buffer = combined;
   pending.length = 0;
-}
-
-function parseProgress(job) {
-  const parsed = parseTsGops(job.buffer, { includeTail: false });
+  const parsed = feedTsParser(job.tsParser, merged, includeTail);
   if (parsed) {
     job.slices = parsed.slices;
     job.patPmt = parsed.patPmt;
   }
   notifyJob(job);
+}
+
+function parseProgress() {
+  // Handled incrementally inside appendPending.
 }
 
 async function pumpJob(session, job) {
@@ -643,11 +806,7 @@ async function pumpJob(session, job) {
     }
 
     if (job.evicted) return;
-    const fullParsed = parseTsGops(job.buffer, { includeTail: true });
-    if (fullParsed) {
-      job.slices = fullParsed.slices;
-      job.patPmt = fullParsed.patPmt;
-    }
+    appendPending(job, pending, true);
     await finalizeJob(session, job);
     notifyJob(job);
   } catch (error) {
@@ -674,8 +833,10 @@ function schedulePrefetch(session, variant, startSeg) {
   (async () => {
     try {
       while (sessions.has(session.id)) {
-        await sleep(120);
-        if (session.urgent > 0 || session.activeJobs > 0) continue;
+        if (session.urgent > 0 || session.activeJobs > 0) {
+          await sleep(150);
+          continue;
+        }
         const from = Math.max(0, variant.wantedFrom ?? 0);
         const limit = Math.min(variant.playlist.segments.length - 1, from + PREFETCH_AHEAD);
         let next = -1;
@@ -685,7 +846,7 @@ function schedulePrefetch(session, variant, startSeg) {
             break;
           }
         }
-        if (next === -1) continue;
+        if (next === -1) break;
         const job = ensureJob(session, variant, next);
         await job.done;
       }
@@ -699,10 +860,9 @@ async function readSliceFromJob(job, gopIndex) {
   if (!job.complete) {
     await waitForJob(job, (current) => current.complete || current.slices.length > gopIndex);
     if (!job.complete) {
-      // Serve directly from the in-memory partial buffer once the GOP is complete.
+      // Serve directly from the in-memory chunks once the GOP is complete.
       const slice = job.slices[gopIndex];
-      const parts = [...job.patPmt, job.buffer.subarray(slice.start, slice.end)];
-      return Buffer.concat(parts);
+      return Buffer.concat([...job.patPmt, sliceFromChunks(job.chunks, slice.start, slice.end)]);
     }
   }
   const slice = job.slices[Math.min(gopIndex, job.slices.length - 1)];
@@ -858,7 +1018,8 @@ export async function handleHlsRequest(req, res, pathname) {
 
   try {
     if (resource === 'index.m3u8') {
-      await loadVariants(session);
+      if (session.variantsPromise) await session.variantsPromise;
+      if (!session.variants.length) await loadVariants(session);
       if (session.isMaster) {
         const lines = ['#EXTM3U', '#EXT-X-VERSION:3'];
         for (const variant of session.variants) {
