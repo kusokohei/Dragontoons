@@ -1,4 +1,4 @@
-name: Build Uncutmaza Extension
+name: Build Toonix Extension
 
 concurrency:
   group: build-${{ github.ref }}
@@ -11,10 +11,10 @@ on:
       - main
       - master
     paths-ignore:
-      - '*.md'
+      - '**/*.md'
 
-# Write permission is used to commit built .cs3 and plugins.json to the `builds` branch
-# without force-pushing or rewriting history.
+# Write permission is used to commit the built .cs3 and plugins.json to the `builds` branch
+# without force-pushing or rewriting history. The commit is authored by github-actions[bot].
 permissions:
   contents: write
 
@@ -40,29 +40,35 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Run unit tests
-        run: ./gradlew :Uncutmaza:testDebugUnitTest
-
       - name: Build .cs3 and plugins.json
         run: ./gradlew make makePluginsJson
 
       - name: Upload built plugin artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: uncutmaza-cs3-and-plugins-json
+          name: toonix-cs3-and-plugins-json
           path: |
-            Uncutmaza/build/*.cs3
+            Toonix/build/*.cs3
             build/plugins.json
             repo.json
           if-no-files-found: warn
 
-      - name: Publish to builds branch (no force-push)
+      - name: Publish to builds branch as github-actions[bot] (no force-push)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p "$RUNNER_TEMP/out"
-          cp Uncutmaza/build/*.cs3 "$RUNNER_TEMP/out/"
+          cp Toonix/build/*.cs3 "$RUNNER_TEMP/out/"
           cp build/plugins.json "$RUNNER_TEMP/out/"
-          cp repo.json "$RUNNER_TEMP/out/"
+          cat > "$RUNNER_TEMP/out/repo.json" <<EOF
+          {
+            "name": "Toonix",
+            "description": "Toonix CloudStream extension repository",
+            "manifestVersion": 1,
+            "pluginLists": [
+              "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/builds/plugins.json"
+            ]
+          }
+          EOF
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

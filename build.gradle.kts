@@ -44,11 +44,11 @@ subprojects {
     apply(plugin = "com.lagradost.cloudstream3.gradle")
 
     cloudstream {
-        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "Kusokohei/Uncutmaza")
+        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "Kusokohei/Toonix")
     }
 
     android {
-        namespace = "com.uncutmaza"
+        namespace = "com.toonix"
 
         defaultConfig {
             minSdk = 21

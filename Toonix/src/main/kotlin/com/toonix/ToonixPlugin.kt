@@ -1,12 +1,14 @@
-package com.uncutmaza
+package com.toonix
 
 import android.content.Context
 import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 
 @CloudstreamPlugin
-class UncutmazaPlugin : Plugin() {
+class ToonixPlugin : Plugin() {
     override fun load(context: Context) {
-        registerMainAPI(UncutmazaProvider())
+        ToonixSettings.init(context)
+        registerMainAPI(ToonixProvider())
+        openSettings = { ctx -> ToonixSettings.show(ctx) }
     }
 }
