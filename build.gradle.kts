@@ -87,6 +87,7 @@ subprojects {
 
         implementation(kotlin("stdlib"))
         implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+        implementation("org.jspecify:jspecify:1.0.0")
         implementation("com.github.Blatzar:NiceHttp:0.4.11")
         implementation("org.jsoup:jsoup:1.18.3")
         // Keep Jackson pinned at 2.13.1 for compatibility with older Android devices.
