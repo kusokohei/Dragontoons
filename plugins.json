@@ -1,10 +1,10 @@
 [
     {
         "iconUrl": "https://raw.githubusercontent.com/Kusokohei/Dragontoons/main/assets/icon.png",
-        "fileHash": "sha256-a9f6b4cc0a0f33538bcbfa4c2cbf1876095cfe5d72ff54ff9cd0096a917e98fc",
+        "fileHash": "sha256-61a0233be38fee19e1662ca080edc60389751827677ae3afc999ad6065ab53e7",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/kusokohei/Dragontoons",
-        "fileSize": 134457,
+        "fileSize": 135274,
         "status": 3,
         "language": "en",
         "authors": [
@@ -15,7 +15,7 @@
             "TvSeries",
             "Cartoon"
         ],
-        "version": 12,
+        "version": 13,
         "internalName": "Dragontoons",
         "description": "Dragontoons CloudStream extension",
         "url": "https://raw.githubusercontent.com/kusokohei/Dragontoons/builds/Dragontoons.cs3",
