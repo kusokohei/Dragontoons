@@ -1,3 +1,4 @@
+# Dragontoons - repository ignore rules
 # Gradle / Build outputs
 .gradle/
 .kotlin/
