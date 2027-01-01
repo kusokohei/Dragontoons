@@ -65,23 +65,26 @@ object DragontoonsLinks {
         val wrapped: (ExtractorLink) -> Unit = { link ->
             // Proxy long-segment workers.dev /api/stream/ HLS links for fast start and seeking
             // without waiting on a 2-round-trip playlist probe.
-            if (link::class == ExtractorLink::class &&
+            if (this@coroutineScope.isActive &&
+                link::class == ExtractorLink::class &&
                 link.type == ExtractorLinkType.M3U8 &&
                 DragontoonsHlsProxy.isCandidate(link.url)
             ) {
-                val proxiedUrl = DragontoonsHlsProxy.wrap(link.url, link.getAllHeaders())
-                val proxied = if (proxiedUrl != link.url) {
-                    newExtractorLink(link.source, link.name, proxiedUrl, ExtractorLinkType.M3U8) {
-                        this.referer = link.referer
-                        this.quality = link.quality
-                        this.headers = link.headers
-                        this.extractorData = link.extractorData
-                        this.audioTracks = link.audioTracks
+                jobs += this@coroutineScope.launch {
+                    val proxiedUrl = DragontoonsHlsProxy.wrap(link.url, link.getAllHeaders())
+                    val proxied = if (proxiedUrl != link.url) {
+                        newExtractorLink(link.source, link.name, proxiedUrl, ExtractorLinkType.M3U8) {
+                            this.referer = link.referer
+                            this.quality = link.quality
+                            this.headers = link.headers
+                            this.extractorData = link.extractorData
+                            this.audioTracks = link.audioTracks
+                        }
+                    } else {
+                        link
                     }
-                } else {
-                    link
+                    deliver(proxied)
                 }
-                deliver(proxied)
             } else if (this@coroutineScope.isActive && shouldProbe(link)) {
                 jobs += this@coroutineScope.launch {
                     val verified = try {
