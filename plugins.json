@@ -1,10 +1,10 @@
 [
     {
         "iconUrl": "https://raw.githubusercontent.com/Kusokohei/Toonix/main/assets/icon.png",
-        "fileHash": "sha256-d418d283510237566afa3d4685ffbd5619b177cd231b1dcb95f93f86f869c0a6",
+        "fileHash": "sha256-5a9c0f1dc0ece22cbc7f5845c27adfab9f2590383f5867efba8ba95c5b4539bd",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/kusokohei/Toonix",
-        "fileSize": 103440,
+        "fileSize": 103568,
         "status": 3,
         "language": "en",
         "authors": [
@@ -15,10 +15,10 @@
             "TvSeries",
             "Cartoon"
         ],
-        "version": 5,
-        "internalName": "Toonix",
-        "description": "Toonix (toonix.bond) CloudStream extension",
-        "url": "https://raw.githubusercontent.com/kusokohei/Toonix/builds/Toonix.cs3",
-        "name": "Toonix"
+        "version": 6,
+        "internalName": "Dragontoons",
+        "description": "Dragontoons (toonix.bond) CloudStream extension",
+        "url": "https://raw.githubusercontent.com/kusokohei/Toonix/builds/Dragontoons.cs3",
+        "name": "Dragontoons"
     }
 ]
