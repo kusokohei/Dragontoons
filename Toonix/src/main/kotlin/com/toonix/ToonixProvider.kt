@@ -42,17 +42,30 @@ class ToonixProvider : MainAPI() {
     private fun log(message: String) = ToonixSettings.log(message)
     private val httpInterceptor = okhttp3.Interceptor { chain ->
         log(chain.request().method + " " + chain.request().url)
-        val res = if (ToonixSettings.useCloudflare) cf.intercept(chain) else chain.proceed(chain.request())
+        val res = try {
+            if (ToonixSettings.useCloudflare) cf.intercept(chain) else chain.proceed(chain.request())
+        } catch (e: Throwable) {
+            // A host with a stripped down CloudflareKiller (AnymeX) must still get a plain request.
+            log("  ! bypass failed: " + (e.message ?: e.javaClass.simpleName))
+            try { chain.proceed(chain.request()) } catch (e2: Throwable) { throw e }
+        }
         log("  -> " + res.code)
         res
     }
+
+    private val plainInterceptor = okhttp3.Interceptor { chain -> chain.proceed(chain.request()) }
 
     /** The site's cookies, kept from answer to answer as a browser does. */
     private val jar = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val codes = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    private suspend fun get(url: String): NiceResponse =
-        app.get(url, headers = defaultHeaders, cookies = if (url.startsWith(mainUrl)) jar else emptyMap(), interceptor = httpInterceptor)
+    private suspend fun get(url: String, plain: Boolean = false): NiceResponse =
+        app.get(
+            url,
+            headers = defaultHeaders,
+            cookies = if (!plain && url.startsWith(mainUrl)) jar else emptyMap(),
+            interceptor = if (plain) plainInterceptor else httpInterceptor
+        )
 
     private suspend fun page(url: String): Document = get(url).page()
 
@@ -83,13 +96,26 @@ class ToonixProvider : MainAPI() {
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val base = request.data
-        val url = if (page <= 1) base else base
-        val items = if (page > 1 && url == base) emptyList() else
-            page(url).select(CARDS).mapNotNull { it.toSearchResult() }.distinctBy { it.url }
+        if (page > 1) return newHomePageResponse(request.name, emptyList(), hasNext = false)
+        val items = try {
+            val base = request.data.ifBlank { "$mainUrl/" }
+            val path = base.lowercase()
+            val root = path.trimEnd('/') == mainUrl.trimEnd('/')
+            val direct = cardsOf(base)
+            when {
+                // The site never fails the Popular tab with "No results found": if the front
+                // page is blocked (AnymeX cannot solve Cloudflare), list the public catalogue.
+                root -> direct.ifEmpty { catalogItems().take(HOME_LIMIT) }
+                path.contains("/movies") -> direct.ifEmpty { catalog().second.take(HOME_LIMIT) }
+                path.contains("/tv-shows") || path.contains("/search") -> direct.ifEmpty { catalog().first.take(HOME_LIMIT) }
+                else -> direct.ifEmpty { catalogItems().take(HOME_LIMIT) }
+            }
+        } catch (e: Throwable) {
+            log("home '${request.name}' failed: ${e.message ?: e.javaClass.simpleName}")
+            emptyList()
+        }
         return newHomePageResponse(request.name, items, hasNext = false)
     }
-
 
     override suspend fun search(query: String): List<SearchResponse> {
         val q = query.trim()
@@ -99,39 +125,90 @@ class ToonixProvider : MainAPI() {
         // toonix.bond puts a Cloudflare challenge in front of /search when "q" is set. CloudStream
         // can solve it, but AnymeX's runtime only replays cookies, so fall back to its public
         // /search (all shows) and /movies (all movies) pages and filter them locally.
-        val direct = runCatching {
-            val res = app.get("$mainUrl/search?q=${q.enc()}", headers = defaultHeaders, cookies = jar, interceptor = httpInterceptor)
-            val html = res.text
-            val challenged = res.code == 403 || res.code == 429 || res.code == 503 ||
-                Regex("(?i)(just a moment|cf-challenge|challenge-platform|cf_chl_|enable javascript and cookies)").containsMatchIn(html)
-            if (challenged) {
-                log("search direct blocked HTTP ${res.code}")
-                null
-            } else {
-                res.page().select(SEARCH_CARDS).mapNotNull { it.toSearchResult() }.distinctBy { it.url }
-            }
-        }.getOrNull()
-        if (!direct.isNullOrEmpty()) return direct
+        val direct = try {
+            cardsOf("$mainUrl/search?q=${q.enc()}")
+        } catch (e: Throwable) {
+            log("search direct failed: ${e.message ?: e.javaClass.simpleName}")
+            emptyList()
+        }
+        if (direct.isNotEmpty()) return direct
 
         val fallback = catalogSearch(q)
         log("search '$q' fallback -> ${fallback.size}")
         return fallback
     }
 
-    @Volatile
-    private var catalogCache: Pair<Long, List<SearchResponse>>? = null
+    // ---------------------------------------------------------------- home and catalogue fallback
 
-    /** The full catalogue, fetched once and kept for a while (both pages are a few MB). */
-    private suspend fun catalogSearch(query: String): List<SearchResponse> {
-        val now = System.currentTimeMillis()
-        val cached = catalogCache?.takeIf { now - it.first < 15 * 60 * 1000L }?.second
-        val items = cached ?: coroutineScope {
-            val shows = async { runCatching { page("$mainUrl/search").select(SEARCH_CARDS).mapNotNull { it.toSearchResult() } }.getOrNull().orEmpty() }
-            val movies = async { runCatching { page("$mainUrl/movies").select(SEARCH_CARDS).mapNotNull { it.toSearchResult() } }.getOrNull().orEmpty() }
-            val all = (shows.await() + movies.await()).distinctBy { it.url }
-            if (all.isNotEmpty()) catalogCache = now to all
-            all
+    /**
+     * One page's cards. [blocked] means we never got readable HTML (network error, Cloudflare
+     * challenge, refused request) as opposed to a page that simply has no cards.
+     */
+    private class PageCards(val cards: List<SearchResponse>, val blocked: Boolean)
+
+    private suspend fun loadCards(url: String, plain: Boolean = false): PageCards {
+        val res = try {
+            get(url, plain)
+        } catch (e: Throwable) {
+            log("$url request failed: ${e.message ?: e.javaClass.simpleName}")
+            return PageCards(emptyList(), blocked = true)
         }
+        val html = try { res.text } catch (e: Throwable) { "" }
+        if (isChallenge(res.code, html)) {
+            log("$url challenged HTTP ${res.code} (${html.length} chars)")
+            return PageCards(emptyList(), blocked = true)
+        }
+        val cards = try {
+            val doc = Jsoup.parse(html, res.url)
+            if (!plain && res.url.startsWith(mainUrl)) jar.putAll(res.cookies)
+            doc.select(SEARCH_CARDS).mapNotNull { it.toSearchResult() }.distinctBy { it.url }
+        } catch (e: Throwable) {
+            log("$url parse failed: ${e.message ?: e.javaClass.simpleName}")
+            emptyList()
+        }
+        if (cards.isEmpty()) log("$url -> 0 cards (HTTP ${res.code}, ${html.length} chars)")
+        return PageCards(cards, blocked = false)
+    }
+
+    /**
+     * Cards of a page, with one clean retry when the first try was refused. AnymeX's runtime
+     * replays cookies from its web view and cannot solve a Cloudflare challenge, so a retry
+     * without those cookies is the only thing that can get through when the first one is blocked.
+     */
+    private suspend fun cardsOf(url: String): List<SearchResponse> {
+        val first = loadCards(url)
+        if (first.cards.isNotEmpty() || !first.blocked || !url.startsWith(mainUrl)) return first.cards
+        val retry = loadCards(url, plain = true)
+        return retry.cards.ifEmpty { first.cards }
+    }
+
+    private fun isChallenge(code: Int, html: String): Boolean =
+        code == 403 || code == 429 || code == 503 ||
+            CHALLENGE_MARKERS.containsMatchIn(html)
+
+    @Volatile
+    private var catalogCache: Pair<Long, Pair<List<SearchResponse>, List<SearchResponse>>>? = null
+
+    /** The public catalogue: /search (all shows) and /movies (all movies), fetched once and kept for a while (both pages are a few MB). */
+    private suspend fun catalog(): Pair<List<SearchResponse>, List<SearchResponse>> {
+        val now = System.currentTimeMillis()
+        catalogCache?.takeIf { now - it.first < 15 * 60 * 1000L }?.let { return it.second }
+        val fresh = coroutineScope {
+            val shows = async { cardsOf("$mainUrl/search") }
+            val movies = async { cardsOf("$mainUrl/movies") }
+            shows.await() to movies.await()
+        }
+        if (fresh.first.isNotEmpty() || fresh.second.isNotEmpty()) catalogCache = now to fresh
+        return fresh
+    }
+
+    private suspend fun catalogItems(): List<SearchResponse> {
+        val (shows, movies) = catalog()
+        return (shows + movies).distinctBy { it.url }
+    }
+
+    private suspend fun catalogSearch(query: String): List<SearchResponse> {
+        val items = catalogItems()
         val tokens = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (tokens.isEmpty()) return emptyList()
         return items.filter { item ->
@@ -661,6 +738,8 @@ class ToonixProvider : MainAPI() {
         private val FILE_LINK = Regex("(?i)([.](mp4|mkv|avi|m3u8)\\b|\\b(480|720|1080|2160)p?\\b|\\bdownload\\b|\\bg-?direct\\b|\\b(server|mirror|link)\\s*\\d|\\bwatch (now|online)\\b)")
         private const val CARDS = "a.group.block"
         private const val SEARCH_CARDS = "a.group.block"
+        private const val HOME_LIMIT = 300
+        private val CHALLENGE_MARKERS = Regex("(?i)(just a moment|cf-challenge|challenge-platform|cf_chl_|enable javascript and cookies)")
         private val POSTER_ATTRS = listOf("src", "data-src", "data-lazy-src", "data-original", "data-lazy", "data-img", "data-image", "data-srcset", "srcset")
         private val LINK_ATTRS = listOf("data-embed", "data-link", "data-video", "data-url", "data-iframe", "data-player", "data-src", "data-href", "data-file", "data-lazy-src", "data-load", "data-frame", "data-embed-url", "data-video-url", "data-source", "data-hash")
     }

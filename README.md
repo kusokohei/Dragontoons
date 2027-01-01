@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-4-22d3ee?style=for-the-badge&labelColor=0b1220" alt="Version 4">
+  <img src="https://img.shields.io/badge/version-5-22d3ee?style=for-the-badge&labelColor=0b1220" alt="Version 5">
   <img src="https://img.shields.io/badge/CloudStream-3-0ea5e9?style=for-the-badge&labelColor=0b1220" alt="CloudStream 3">
   <img src="https://img.shields.io/badge/AnymeX-ready-22d3ee?style=for-the-badge&labelColor=0b1220" alt="AnymeX ready">
   <img src="https://img.shields.io/badge/status-beta-f59e0b?style=for-the-badge&labelColor=0b1220" alt="Beta">
@@ -52,7 +52,7 @@ https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json
 
 <table>
 <tr>
-<td align="center"><b>Version</b><br>4</td>
+<td align="center"><b>Version</b><br>5</td>
 <td align="center"><b>Status</b><br>Beta</td>
 <td align="center"><b>Types</b><br>Movie · TV Series · Cartoon</td>
 <td align="center"><b>Language</b><br>English</td>
