@@ -1,9 +1,9 @@
 [
     {
-        "iconUrl": "https://raw.githubusercontent.com/Kusokohei/Toonix/main/assets/icon.png",
+        "iconUrl": "https://raw.githubusercontent.com/Kusokohei/Dragontoons/main/assets/icon.png",
         "fileHash": "sha256-5a9c0f1dc0ece22cbc7f5845c27adfab9f2590383f5867efba8ba95c5b4539bd",
         "apiVersion": 1,
-        "repositoryUrl": "https://github.com/kusokohei/Toonix",
+        "repositoryUrl": "https://github.com/kusokohei/Dragontoons",
         "fileSize": 103568,
         "status": 3,
         "language": "en",
@@ -17,8 +17,8 @@
         ],
         "version": 6,
         "internalName": "Dragontoons",
-        "description": "Dragontoons (toonix.bond) CloudStream extension",
-        "url": "https://raw.githubusercontent.com/kusokohei/Toonix/builds/Dragontoons.cs3",
+        "description": "Dragontoons CloudStream extension",
+        "url": "https://raw.githubusercontent.com/kusokohei/Dragontoons/builds/Dragontoons.cs3",
         "name": "Dragontoons"
     }
 ]
