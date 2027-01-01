@@ -164,20 +164,18 @@ class DragontoonsProvider : MainAPI() {
             }
         }
 
-        // Captured: GET /search?q=doraemon  (searched for "doraemon")
-        // Try live site search first (CloudflareKiller handles challenges in CloudStream);
-        // fall back to filtering the cached public /tv-shows and /movies catalogues locally.
-        val direct = try {
+        // /search?q=... is gated behind a Cloudflare 403 challenge; search the public
+        // /tv-shows and /movies catalogues locally first (cached for 15 min, instant on repeat).
+        val local = catalogSearch(q)
+        if (local.isNotEmpty()) return local
+        if (catalogItems().isNotEmpty()) return emptyList()
+
+        return try {
             cardsOf("$mainUrl/search?q=${q.enc()}")
         } catch (e: Throwable) {
             log("search direct failed: ${e.message ?: e.javaClass.simpleName}")
             emptyList()
         }
-        if (direct.isNotEmpty()) return direct
-
-        val fallback = catalogSearch(q)
-        log("search '$q' fallback -> ${fallback.size}")
-        return fallback
     }
 
     // ---------------------------------------------------------------- home and catalogue fallback
@@ -249,9 +247,26 @@ class DragontoonsProvider : MainAPI() {
         val items = catalogItems()
         val tokens = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (tokens.isEmpty()) return emptyList()
-        return items.filter { item ->
+        val primary = items.filter { item ->
             val text = (item.name + " " + item.url.substringAfterLast('/').replace('-', ' ')).lowercase()
             tokens.all { text.contains(it) }
+        }
+        if (primary.isNotEmpty()) {
+            val qLower = query.lowercase()
+            return primary.sortedByDescending { item ->
+                val n = item.name.lowercase()
+                when {
+                    n == qLower -> 3
+                    n.startsWith(qLower) -> 2
+                    else -> 1
+                }
+            }.take(80)
+        }
+        val compactQuery = query.lowercase().replace(Regex("[^a-z0-9]"), "")
+        if (compactQuery.length < 2) return emptyList()
+        return items.filter { item ->
+            val compact = (item.name + item.url.substringAfterLast('/')).lowercase().replace(Regex("[^a-z0-9]"), "")
+            compact.contains(compactQuery)
         }.take(80)
     }
 
