@@ -73,9 +73,8 @@ class DragontoonsProvider : MainAPI() {
         )
 
     /**
-     * Plain request first: the site answers normal requests without a challenge, and AnymeX's
-     * stripped CloudflareKiller can hang or fail before it ever gets an answer. The bypass is
-     * only used when the plain answer is a challenge.
+     * Plain request first for speed when the site answers without a challenge; if Cloudflare
+     * challenges the response, retry through CloudStream's [CloudflareKiller].
      */
     private suspend fun get(url: String, plain: Boolean = false): NiceResponse {
         val first = try {
@@ -87,18 +86,8 @@ class DragontoonsProvider : MainAPI() {
         }
         val html = try { first.text } catch (_: Throwable) { "" }
         if (plain || !DragontoonsSettings.useCloudflare || !isChallenge(first.code, html)) return first
-        log("$url challenged HTTP ${first.code}, retrying")
-        val second = runCatching { request(url, bypass = true) }.getOrNull()
-        if (second != null) {
-            val secondHtml = try { second.text } catch (_: Throwable) { "" }
-            if (!isChallenge(second.code, secondHtml)) return second
-        }
-        val third = runCatching { request(url, bypass = false, sendCookies = false) }.getOrNull()
-        if (third != null) {
-            val thirdHtml = try { third.text } catch (_: Throwable) { "" }
-            if (!isChallenge(third.code, thirdHtml)) return third
-        }
-        return second ?: first
+        log("$url challenged HTTP ${first.code}, retrying with CloudflareKiller")
+        return runCatching { request(url, bypass = true) }.getOrNull() ?: first
     }
 
     private val pageCache = java.util.Collections.synchronizedMap(
@@ -131,8 +120,8 @@ class DragontoonsProvider : MainAPI() {
     // ---------------------------------------------------------------- lists
 
     override val mainPage = mainPageOf(
-        // Home rows: popular titles first (AnymeX opens the home tab through the first row),
-        // then the two public catalogues. Every row is paged for endless scrolling.
+        // Home rows: popular titles first, then the two public catalogues.
+        // Every row is paged for endless scrolling in CloudStream.
         "$mainUrl/" to "Popular Shows",
         "$mainUrl/tv-shows" to "Cartoons",
         "$mainUrl/movies" to "Cartoon Movies"
@@ -176,9 +165,8 @@ class DragontoonsProvider : MainAPI() {
         }
 
         // Captured: GET /search?q=doraemon  (searched for "doraemon")
-        // The source site puts a Cloudflare challenge in front of /search when "q" is set. CloudStream
-        // can solve it, but AnymeX's runtime only replays cookies, so fall back to its public
-        // /search (all shows) and /movies (all movies) pages and filter them locally.
+        // Try live site search first (CloudflareKiller handles challenges in CloudStream);
+        // fall back to filtering the cached public /tv-shows and /movies catalogues locally.
         val direct = try {
             cardsOf("$mainUrl/search?q=${q.enc()}")
         } catch (e: Throwable) {
@@ -224,11 +212,7 @@ class DragontoonsProvider : MainAPI() {
         return PageCards(cards, blocked = false)
     }
 
-    /**
-     * Cards of a page, with one clean retry when the first try was refused. AnymeX's runtime
-     * replays cookies from its web view and cannot solve a Cloudflare challenge, so a retry
-     * without those cookies is the only thing that can get through when the first one is blocked.
-     */
+    /** Cards of a page, retrying with CloudflareKiller if the plain request was challenged. */
     private suspend fun cardsOf(url: String): List<SearchResponse> {
         val first = loadCards(url, plain = true)
         if (first.cards.isNotEmpty() || !first.blocked || !url.startsWith(mainUrl) || !DragontoonsSettings.useCloudflare) return first.cards
@@ -286,19 +270,26 @@ class DragontoonsProvider : MainAPI() {
         // "Title (2020)": the year has its own place
         val year = Regex("[(\\[]((?:19|20)\\d{2})[)\\]]").findAll(text).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
         val series = Regex("(?i)\\b(seasons?|web[- ]?series|s\\d{1,2})\\b").containsMatchIn(text) && TvType.TvSeries in supportedTypes
-        return newMovieSearchResponse(tidy(text), href, if (series) TvType.TvSeries else typeOf(href)) {
-            this.posterUrl = posterOf(this@toSearchResult)
-            this.year = year
+        val type = if (series) TvType.TvSeries else typeOf(href)
+        val cleanName = tidy(text)
+        return if (type == TvType.TvSeries) {
+            newTvSeriesSearchResponse(cleanName, href, TvType.TvSeries) {
+                this.posterUrl = posterOf(this@toSearchResult)
+                this.year = year
+            }
+        } else {
+            newMovieSearchResponse(cleanName, href, type) {
+                this.posterUrl = posterOf(this@toSearchResult)
+                this.year = year
+            }
         }
     }
 
     // ---------------------------------------------------------------- title page
 
     override suspend fun load(url: String): LoadResponse? {
-        val startMs = System.currentTimeMillis()
         val resp = loadPage(url) ?: return null
-        val remaining = 12_000L - (System.currentTimeMillis() - startMs)
-        return if (remaining > 800L) DragontoonsMeta.enrich(resp, minOf(2_500L, remaining)) else resp
+        return DragontoonsMeta.enrich(resp, 4_000L)
     }
 
     private suspend fun loadPage(url: String): LoadResponse? {
@@ -521,12 +512,11 @@ class DragontoonsProvider : MainAPI() {
         val seasons = (seasonLinks + refs.map { it.first }).distinct().sorted()
         if (seasons.isEmpty()) return emptyList()
 
-        // Season pages are a few hundred KB each: fetch them with an 8-worker pool capped at 6.5 s
-        // so large shows (20+ seasons) never exceed AnymeX's 15 s load timeout; any remaining
-        // seasons fall back to episodeRefs below.
+        // Season pages are a few hundred KB each: fetch them with an 8-worker pool capped at 10 s
+        // so large shows load quickly in CloudStream; any remaining seasons fall back to episodeRefs.
         val pages = java.util.concurrent.ConcurrentHashMap<Int, Document>()
         val nextIdx = java.util.concurrent.atomic.AtomicInteger(0)
-        withTimeoutOrNull(6_500L) {
+        withTimeoutOrNull(10_000L) {
             coroutineScope {
                 val workers = minOf(8, seasons.size)
                 List(workers) {
