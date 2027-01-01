@@ -1,10 +1,10 @@
 [
     {
-        "iconUrl": "https://www.google.com/s2/favicons?domain=toonix.bond&sz=%size%",
-        "fileHash": "sha256-da94de000571a57d5b81b8f3782ad275f84dbae8f23d40753a78c9a9fb985f1b",
+        "iconUrl": "https://raw.githubusercontent.com/Kusokohei/Toonix/main/assets/icon.png",
+        "fileHash": "sha256-c5d5dedf0329bfb9554110003ffba469120f5cde05704f193a1afea8d7e1e4e1",
         "apiVersion": 1,
         "repositoryUrl": "https://github.com/kusokohei/Toonix",
-        "fileSize": 101217,
+        "fileSize": 101286,
         "status": 3,
         "language": "en",
         "authors": [
@@ -15,7 +15,7 @@
             "TvSeries",
             "Cartoon"
         ],
-        "version": 2,
+        "version": 3,
         "internalName": "Toonix",
         "description": "Toonix (toonix.bond) CloudStream extension",
         "url": "https://raw.githubusercontent.com/kusokohei/Toonix/builds/Toonix.cs3",
