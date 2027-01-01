@@ -1,16 +1,16 @@
 # Dragontoons — capture analysis
 
-Site: https://toonix.bond
+Site: source site (configured in DragontoonsProvider.mainUrl)
 Requests captured: 599  ·  pages analysed: 5  ·  language: en
 Looks like: Next.js
 Types: Movie, TvSeries, Cartoon
 
 ## Detected
 ✓ Listing cards: a.group.block ×40 (title: h3, poster: img[src])
-✓ Search: GET https://toonix.bond/search?q=doraemon — HTML (a.group.block)
+✓ Search: GET /search?q=doraemon — HTML (a.group.block)
 ✓ Home sections: Latest, Movies, TV Shows, Collections, Watchlist, Community, Leaderboard, Profile
 ✗ Pagination: not seen
-✓ Detail page: https://toonix.bond/show/doraemon
+✓ Detail page: /show/doraemon
     title=h1 · poster=? · plot=meta description · tags=?
     episodes=a.group.block[href~=(?i)(episode|[/-]ep[-/_.]?\d|/s\d+e\d+|\d+x\d+|season|folge|bolum|capitulo|-tap-)] ×2 · iframes=1
 ✗ Streams: 0
@@ -22,7 +22,7 @@ Types: Movie, TvSeries, Cartoon
   Cookies: cf_clearance
 
 ## To improve the result
-- The log also holds other sites. This extension is for toonix.bond, which was browsed last; clear the logs before you capture the next site.
+- The log also holds other sites. This extension is for the Dragontoons source site, which was browsed last; clear the logs before you capture the next site.
 - No video stream (.m3u8/.mp4) was captured — press play on an episode/movie and let it start, then regenerate.
 - Cloudflare protection detected: the bypass is switched on in the extension's settings (gear icon in CloudStream). Turn it off there if the site works without it.
 - The files are behind pages on c.max26.plus, ajiotrk.vibconnect.in; the module opens them too.

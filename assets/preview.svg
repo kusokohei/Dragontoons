@@ -25,7 +25,7 @@
     <circle cx="74" cy="62" r="24" fill="url(#cyan)"/>
     <path d="M63 50h22l-10 12h10l-20 15 7-13h-9z" fill="#04121d"/>
     <text x="112" y="56" fill="#f8fafc" font-size="21" font-weight="800">Dragontoons</text>
-    <text x="112" y="76" fill="#64748b" font-size="12">toonix.bond</text>
+    <text x="112" y="76" fill="#64748b" font-size="12">Dragontoons</text>
     <rect x="255" y="42" width="420" height="40" rx="20" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.08"/>
     <circle cx="280" cy="62" r="7" fill="none" stroke="#64748b" stroke-width="2.5"/>
     <path d="M286 68l7 7" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>

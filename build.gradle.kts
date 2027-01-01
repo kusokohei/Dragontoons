@@ -44,7 +44,7 @@ subprojects {
     apply(plugin = "com.lagradost.cloudstream3.gradle")
 
     cloudstream {
-        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "Kusokohei/Toonix")
+        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "Kusokohei/Dragontoons")
     }
 
     android {

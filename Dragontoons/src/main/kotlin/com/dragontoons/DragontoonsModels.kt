@@ -1,4 +1,4 @@
-// Models for JSON APIs captured on toonix.bond. Not wired up — use them in load()/loadLinks() if useful.
+// Models for JSON APIs captured on the source site. Not wired up — use them in load()/loadLinks() if useful.
 package com.dragontoons
 
 import com.fasterxml.jackson.annotation.JsonProperty

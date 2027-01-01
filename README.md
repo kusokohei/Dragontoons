@@ -1,104 +1,237 @@
-<!-- Dragontoons README - visual first, text last -->
+<div align="center">
 
-<p align="center">
-  <img src="assets/banner.png" alt="Dragontoons - CloudStream 3 and AnymeX extension" width="100%">
-</p>
+<img src="assets/icon.png" alt="Dragontoons icon" width="144" height="144">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-6-22d3ee?style=for-the-badge&labelColor=0b1220" alt="Version 6">
-  <img src="https://img.shields.io/badge/CloudStream-3-0ea5e9?style=for-the-badge&labelColor=0b1220" alt="CloudStream 3">
-  <img src="https://img.shields.io/badge/AnymeX-ready-22d3ee?style=for-the-badge&labelColor=0b1220" alt="AnymeX ready">
-  <img src="https://img.shields.io/badge/status-beta-f59e0b?style=for-the-badge&labelColor=0b1220" alt="Beta">
-</p>
+<h1 align="center">Dragontoons</h1>
 
-<p align="center">
-  <sub><b>Movies</b> &nbsp;·&nbsp; <b>TV Shows</b> &nbsp;·&nbsp; <b>Cartoons</b> &nbsp;·&nbsp; English</sub>
-</p>
+<p><strong>Movies, TV series and cartoons with multi-server playback, full season data and subtitles — built for CloudStream 3 and AnymeX.</strong></p>
 
-<br>
+<p><sub>An extension for the CloudStream 3 extension API, published automatically from this repository.</sub></p>
 
-<table>
-<tr>
-<td width="50%" valign="top" align="center">
-  <img src="assets/icon.png" width="96" alt="Dragontoons icon">
-  <h2>CloudStream 3</h2>
-  <p><code>Settings</code> → <code>Extensions</code> → <code>Add repository</code></p>
-  <p>👉 Install <b>Dragontoons</b>, then open any show or movie.</p>
-</td>
-<td width="50%" valign="top" align="center">
-  <img src="assets/icon.png" width="96" alt="Dragontoons icon">
-  <h2>AnymeX</h2>
-  <p><code>Extensions</code> → <code>CloudStream</code> → <code>Add repository</code></p>
-  <p>👉 Install <b>Dragontoons</b> and open it. Home starts on <b>Popular</b>.</p>
-  <p><sub>Icon still old after an update? Remove and reinstall Dragontoons.</sub></p>
-</td>
-</tr>
-</table>
+<a href="#compatibility"><img src="https://img.shields.io/badge/Compatibility-CloudStream%203%20%E2%80%A2%20AnymeX-22d3ee?style=for-the-badge" alt="Compatible with CloudStream 3 and AnymeX"></a>
+<a href="https://raw.githubusercontent.com/Kusokohei/Dragontoons/builds/plugins.json"><img src="https://img.shields.io/badge/Extension-6-0ea5e9?style=for-the-badge" alt="Extension version 6"></a>
+<a href="#status"><img src="https://img.shields.io/badge/Status-Beta-f59e0b?style=for-the-badge" alt="Beta status"></a>
 
-<p align="center"><b>One URL installs it</b></p>
+<br><br>
 
-```url
-https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json
+<a href="#preview"><img src="https://img.shields.io/badge/PREVIEW-22d3ee?style=for-the-badge" alt="Preview"></a>
+<a href="#install"><img src="https://img.shields.io/badge/INSTALL-0ea5e9?style=for-the-badge" alt="Install"></a>
+<a href="#features"><img src="https://img.shields.io/badge/FEATURES-38bdf8?style=for-the-badge" alt="Features"></a>
+<a href="#settings"><img src="https://img.shields.io/badge/SETTINGS-f59e0b?style=for-the-badge" alt="Settings"></a>
+<a href="#troubleshooting"><img src="https://img.shields.io/badge/HELP-5bbfa3?style=for-the-badge" alt="Troubleshooting"></a>
+
+</div>
+
+> [!IMPORTANT]
+> **Dragontoons is a CloudStream 3 extension.** It installs from a CloudStream repository and runs in **CloudStream 3**, **AnymeX** (through its CloudStream extension support) and compatible CloudStream 3 forks.
+
+Dragontoons brings the Dragontoons catalogue into your streaming app: home rows for **Popular, Latest, Movies, TV Shows, Collections, Watchlist, Community, Leaderboard and Profile**, full title details, seasons and episodes, multi-server playback links and subtitles.
+
+> [!NOTE]
+> Dragontoons is a client-side extension — **not a media host, scraper service or streaming service**. Media is provided by the Dragontoons source site; this repository only contains extension code and build configuration.
+
+---
+
+## Status
+
+| | |
+| --- | --- |
+| **Extension version** | 6 |
+| **Status** | Beta (status 3) |
+| **Package** | `com.dragontoons` |
+| **Module** | `Dragontoons/` |
+| **Supported types** | Movie · TV Series · Cartoon |
+| **Language** | English |
+
+---
+
+## Preview
+
+<div align="center">
+
+<a href="assets/preview.svg"><img src="assets/preview.svg" alt="Dragontoons inside a mobile streaming app — home rows, details and player links" width="100%"></a>
+
+<br><br>
+
+<a href="assets/features.svg"><img src="assets/features.svg" alt="Dragontoons feature overview" width="100%"></a>
+
+<br><br>
+
+<strong>Dragontoons interface concept inside a CloudStream-style app</strong>
+
+</div>
+
+---
+
+## Compatibility
+
+| Host | Works with Dragontoons? | Notes |
+| --- | :---: | --- |
+| **CloudStream 3** | ✅ | Primary target. Full Cloudflare bypass through CloudflareKiller, all home rows, multi-server link extraction and subtitles. |
+| **AnymeX** | ✅ | Uses the same CloudStream 3 package. Cloudflare challenges fall back to the public catalogue and plain requests, so home and search still populate. |
+| **Other CloudStream 3 forks** | ✅ | Works if the fork supports CloudStream 3 extensions and can play HLS/MP4 streams. |
+
+> [!TIP]
+> **The extension provides the data; your app draws the UI.** Home row layout, player controls, subtitle rendering and link labels are shown by the host app and may look different between CloudStream 3 and AnymeX.
+
+---
+
+## Install
+
+### 1. Add the Dragontoons repository
+
+Copy this raw repository index URL:
+
+```text
+https://raw.githubusercontent.com/Kusokohei/Dragontoons/main/repo.json
 ```
 
-<br>
+**CloudStream 3**
+
+1. Open **Settings → Extensions → Add repository**.
+2. Paste the URL above and save.
+3. Open the added **Dragontoons** repository and install **Dragontoons**.
+
+**AnymeX**
+
+1. Open **Extensions → CloudStream → Add repository**.
+2. Paste the URL above and save.
+3. Install **Dragontoons**, then open it. Home starts on **Popular**.
+
+> [!WARNING]
+> Use the **raw `repo.json` URL from the `main` branch**. Do not use a GitHub page, a `.cs3` link or a fork URL.
+
+Updates arrive through the same repository whenever a new build is published. If you previously installed the extension under an older name, remove that entry after installing Dragontoons.
+
+### 2. Open Dragontoons
+
+Open any movie, series or cartoon from a home row or search, pick an episode, then choose a server or quality to play.
+
+---
+
+## Features
+
+| | |
+| --- | --- |
+| **🏠 Full home rows** | Popular, Latest, Movies, TV Shows, Collections, Watchlist, Community, Leaderboard and Profile rows from the source site. |
+| **🔎 Search with fallback** | Searches the site directly; when a Cloudflare challenge blocks search, it filters the public catalogue pages locally instead of returning empty results. |
+| **🛡️ Cloudflare handling** | Solves site challenges through CloudflareKiller when available, retries with plain requests on hosts with a reduced runtime, and detects challenge pages explicitly. |
+| **🎬 Rich title details** | Poster, plot, tags, year and recommendations from the title page, plus optional metadata enrichment. |
+| **📺 Seasons and episodes** | Every season and episode from the site's page data, sorted by season and episode, with labels and thumbnails where available. |
+| **▶️ Multi-server playback** | The site's own player servers, Hydrax quality responses (direct MP4), HLS playlists, embedded players and generic extractors, probed in parallel. |
+| **🎚️ Quality labels** | Resolution is read from server labels, quality lists and stream URLs and shown on each link. |
+| **💬 Subtitles** | Subtitle tracks found on the page (VTT, SRT, ASS) and English subtitles from OpenSubtitles v3 when a title is matched. |
+| **🧩 Metadata enrichment** | Matches titles to IMDb (via Cinemeta) or AniList/MAL (anime), filling missing plot, genres, cast, rating, background, logo, trailer and episode details. Never overwrites data from the site. |
+| **⚡ Catalogue cache** | Public catalogue pages are cached for 15 minutes so the fallback home and search stay fast on repeat visits. |
+| **🧰 Built-in diagnostics** | Connection test and a debug log of requests, responses and errors — view or clear it from the settings dialog. |
+
+---
+
+## Settings
+
+Open **Extensions → Dragontoons → settings (gear icon)**.
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| **Use the Cloudflare bypass (CloudflareKiller)** | On | Sends requests through the hidden web view bypass when the site shows a challenge. Turn it off if the site loads fine without it. |
+| **Keep a debug log (requests, answers, errors)** | Off | Records up to 400 lines of request, response and error details for troubleshooting. |
+| **Test the site connection** | — | Requests the site and reports the HTTP code and response size, or the error. |
+| **View the log** | — | Opens the debug log; **Clear** empties it. |
+
+> [!IMPORTANT]
+> Tap **Save** in the settings dialog to apply changes. The debug log is kept in memory and is cleared when the app restarts.
+
+---
+
+## Playback and subtitles
+
+### Links
+
+Dragontoons resolves playable links in this order:
 
 <p align="center">
-  <img src="assets/preview.svg" alt="Preview of Dragontoons inside a mobile streaming app" width="100%">
+  <code>Site player data</code> → <code>Server list</code> → <code>Hydrax qualities</code> → <code>HLS playlists</code> → <code>Embedded players</code> → <code>Extractors</code>
 </p>
 
-<br>
+- **Site player data** comes from the page's embedded Next.js flight data: legacy and fast playlists plus a list of servers, each with its own versions and labels.
+- **Hydrax** quality responses return a direct MP4 address for each quality, which is mapped to a separate link with its quality label.
+- **Server buttons, iframes, download links and inline script data** are scanned too, until a playable stream is found.
+- Up to **25 servers** are probed in parallel so one slow host does not block the others.
+- Host-specific player filters and link sorting are controlled by your app.
 
-<p align="center">
-  <img src="assets/features.svg" alt="Dragontoons feature overview" width="100%">
-</p>
+### Subtitles
 
-<br>
+- Subtitle files referenced in the page data or player responses (VTT, SRT, ASS) are attached to the episode.
+- **OpenSubtitles v3** is queried for English subtitles when a movie or series is matched to an IMDb ID; anime is matched through AniList and the ani.zip mappings.
+- Subtitle display and track selection are handled by your player.
 
-<table>
-<tr>
-<td align="center"><b>Version</b><br><sub>6</sub></td>
-<td align="center"><b>Status</b><br><sub>Beta</sub></td>
-<td align="center"><b>Types</b><br><sub>Movie · TV Series · Cartoon</sub></td>
-<td align="center"><b>Language</b><br><sub>English</sub></td>
-<td align="center"><b>Package</b><br><sub><code>com.dragontoons</code></sub></td>
-<td align="center"><b>Site</b><br><sub><a href="https://toonix.bond">toonix.bond</a></sub></td>
-</tr>
-</table>
+> [!NOTE]
+> Some links depend on external extractors provided by your host app. If a server shows no playable link, try another server or quality.
 
-<br>
+---
 
-<table>
-<tr>
-<td align="center"><a href="https://raw.githubusercontent.com/Kusokohei/Toonix/main/repo.json"><b>Repository URL</b><br><code>repo.json</code></a></td>
-<td align="center"><a href="https://raw.githubusercontent.com/Kusokohei/Toonix/builds/plugins.json"><b>Plugin list</b><br><code>plugins.json</code></a></td>
-<td align="center"><a href="https://raw.githubusercontent.com/Kusokohei/Toonix/builds/Dragontoons.cs3"><b>Latest build</b><br><code>Dragontoons.cs3</code></a></td>
-<td align="center"><a href="https://github.com/Kusokohei/Toonix"><b>Source</b><br><code>Kusokohei/Toonix</code></a></td>
-</tr>
-</table>
+## Troubleshooting
 
-<details>
-<summary><b>Build &amp; project details</b></summary>
+| Problem | Try this |
+| --- | --- |
+| **Popular or home rows are empty** | Update to the latest extension version and reopen the tab. On AnymeX the extension falls back to the public catalogue when the front page is challenged. Turn on the debug log and tap **Test the site connection** to see the HTTP result. |
+| **Search returns no results** | Search falls back to filtered catalogue pages when the site shows a challenge. Check the debug log for challenge or request errors and try again after a moment. |
+| **No playable links** | Try another server, quality or episode. Enable the debug log and check whether the site returned player data or the request was blocked. |
+| **Subtitles missing** | The title may not have a confirmed IMDb/AniList match, or the page had no subtitle track. Check the debug log and try another source. |
+| **Wrong or missing metadata** | Enrichment only links titles on an exact name match, so generic names may stay unmatched. Data from the site is never overwritten. |
+| **Repository does not appear** | Make sure the raw `repo.json` URL returns JSON starting with `{` and that you added it under the repository/extension settings of your app. |
+| **Old name or icon after updating** | Remove the old extension entry and install **Dragontoons** again. |
 
-<br>
+For deeper diagnostics, enable **Keep a debug log**, reproduce the problem, then open **View the log**. Before sharing any log, remove private URLs and request headers.
 
-Every push to `main` runs **Build Dragontoons Extension** in GitHub Actions:
+---
 
-1. `./gradlew make makePluginsJson` builds `Dragontoons.cs3` and `plugins.json`.
-2. **github-actions[bot]** publishes them, with `repo.json`, to the `builds` branch.
+## Privacy and security
+
+- This repository does **not** contain tokens, API keys, cookies or credentials.
+- Requests for catalogue data, title pages and playback links go to the Dragontoons source site.
+- Metadata and subtitle lookups use public services: **Cinemeta (Stremio)**, **AniList**, **ani.zip** and **OpenSubtitles v3 (Stremio)**.
+- The debug log can contain request URLs and response details. **Never share** unredacted logs, private links or account data in issues, screenshots or discussions.
+
+---
+
+## Development and releases
+
+- **Extension version:** `6` — integer version used by CloudStream for updates.
+- **Package:** `com.dragontoons` — plugin class `com.dragontoons.DragontoonsPlugin`.
+- **Module:** `Dragontoons/`.
+
+Every push to `main` (excluding Markdown-only changes) runs **Build Dragontoons Extension** in GitHub Actions:
+
+1. `./gradlew make makePluginsJson` builds `Dragontoons.cs3` and `plugins.json` on JDK 17.
+2. **github-actions[bot]** publishes `Dragontoons.cs3`, `plugins.json` and `repo.json` to the `builds` branch without force-pushing.
 3. The same files are uploaded as the `dragontoons-cs3-and-plugins-json` workflow artifact.
 
-The workflow uses the built-in `GITHUB_TOKEN` with `permissions: contents: write`; no personal token is required. If `builds` is protected, allow GitHub Actions to push to it.
+The workflow uses the built-in `GITHUB_TOKEN` with `permissions: contents: write`; no personal token is required. If the `builds` branch is protected, allow GitHub Actions to push to it.
 
-| Folder | Contents |
+| Path | Contents |
 | --- | --- |
-| `Dragontoons/` | Extension module (`com.dragontoons`): provider, player, link processing, metadata, settings, plugin entry |
-| `assets/` | Icon, banner, logo, README preview graphics |
-| `repo.json` | CloudStream repository manifest |
-| `.github/workflows/build.yml` | Automatic build and publish workflow |
+| `Dragontoons/` | Extension module: provider, metadata enrichment, link/player resolution, settings and plugin entry |
+| `assets/` | Icon, banner, logo and README preview graphics |
+| `repo.json` | CloudStream repository manifest (points to the published plugin list) |
+| `.github/workflows/build.yml` | Build and publish workflow |
+| `build.gradle.kts`, `settings.gradle.kts` | Gradle root build for the module |
 
-</details>
+---
 
-<p align="center">
-  <sub>Dragontoons for CloudStream 3 / AnymeX · <a href="https://toonix.bond">toonix.bond</a></sub>
-</p>
+## Credits
+
+- **Kusokohei** — author and maintainer of Dragontoons.
+- **[CloudStream 3](https://github.com/recloudstream/cloudstream)** and the **CloudStream Gradle plugin** — extension API, build tooling and package format.
+- **[AnymeX](https://github.com/RyanYuuki/AnymeX)** — CloudStream extension runtime support.
+- **Stremio add-on ecosystem** — Cinemeta metadata, OpenSubtitles v3 and ani.zip mappings.
+
+<div align="center">
+
+<a href="https://github.com/kusokohei/Dragontoons"><img src="https://img.shields.io/badge/Source-Dragontoons-22d3ee?style=for-the-badge&logo=github&logoColor=white" alt="Dragontoons on GitHub"></a>
+
+<br><br>
+
+<sub>Dragontoons — CloudStream 3 extension for CloudStream 3 and AnymeX.</sub>
+
+</div>

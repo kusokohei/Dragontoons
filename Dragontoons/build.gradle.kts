@@ -3,7 +3,7 @@ version = 6
 
 cloudstream {
     language = "en"
-    description = "Dragontoons (toonix.bond) CloudStream extension"
+    description = "Dragontoons CloudStream extension"
     authors = listOf("Kusokohei")
 
     /**
@@ -17,5 +17,5 @@ cloudstream {
 
     tvTypes = listOf("Movie", "TvSeries", "Cartoon")
 
-    iconUrl = "https://raw.githubusercontent.com/Kusokohei/Toonix/main/assets/icon.png"
+    iconUrl = "https://raw.githubusercontent.com/Kusokohei/Dragontoons/main/assets/icon.png"
 }
