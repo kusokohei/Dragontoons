@@ -595,7 +595,7 @@ export function episodeVideoId(seriesSlug, episode) {
  */
 // 6 keeps requests well under the source site's Cloudflare rate limit while still
 // finishing a 45-page show in a couple of seconds with the pooled transport.
-const SEASON_CONCURRENCY = 6;
+const SEASON_CONCURRENCY = 10;
 
 export async function getSeriesEpisodes(seriesSlug) {
   return cache.wrap('series-episodes:' + seriesSlug, TTL.meta, async () => {
